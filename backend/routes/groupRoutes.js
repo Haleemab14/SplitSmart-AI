@@ -1,7 +1,16 @@
 
 const express = require("express");
 const db = require("../database/db");
+require("./memberIdentityRoutes");
 const router = express.Router();
+
+function memberKey(name) {
+    return String(name || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
+function cleanMemberName(name) {
+    return String(name || "").trim().replace(/\s+/g, " ");
+}
 function userOwnsGroup(groupId, userId) {
     return Boolean(
         db.prepare(`
@@ -73,18 +82,20 @@ router.get("/", (req, res) => {
 
 router.post("/", (req, res) => {
     const { name, members } = req.body;
+    const cleanedMembers = Array.isArray(members)
+        ? members.map(cleanMemberName)
+        : [];
+    const ownerMember = cleanMemberName(req.body.ownerMember);
 
     if (
         typeof name !== "string" ||
         !name.trim() ||
         name.trim().length > 100 ||
-        !Array.isArray(members) ||
-        members.length < 1 ||
-        members.length > 20 ||
-        !members.every(member =>
-            typeof member === "string" &&
-            member.trim().length > 0 &&
-            member.trim().length <= 60
+        cleanedMembers.length < 1 ||
+        cleanedMembers.length > 20 ||
+        !cleanedMembers.every(member =>
+            member.length > 0 &&
+            member.length <= 60
         )
     ) {
         return res.status(400).json({
@@ -93,12 +104,44 @@ router.post("/", (req, res) => {
         });
     }
 
+    const keys = cleanedMembers.map(memberKey);
+    if (keys.some((key, index) => keys.indexOf(key) !== index)) {
+        return res.status(400).json({
+            success: false,
+            message: "Each member needs a distinct name so your account can be linked to one member. Similar names are not matched automatically."
+        });
+    }
+
+    const ownerMatches = cleanedMembers.filter(member => memberKey(member) === memberKey(ownerMember));
+
+    if (ownerMatches.length !== 1) {
+        return res.status(400).json({
+            success: false,
+            message: "Choose which listed member is you. Similar names are not linked automatically."
+        });
+    }
+
+    const chosenName = ownerMatches[0];
+
+    const account = db.prepare(`
+        SELECT id
+        FROM users
+        WHERE id = ?
+    `).get(req.user && req.user.id);
+
+    if (!account) {
+        return res.status(401).json({
+            success: false,
+            message: "Your account is not available. Log in again before creating a group."
+        });
+    }
+
     try {
         const createGroup = db.transaction(() => {
             const group = db.prepare(`
                 INSERT INTO groups (name, owner_id)
                 VALUES (?, ?)
-            `).run(name.trim(), req.user.id);
+            `).run(name.trim(), account.id);
 
             const groupId = Number(group.lastInsertRowid);
 
@@ -107,23 +150,59 @@ router.post("/", (req, res) => {
                 VALUES (?, ?)
             `);
 
-            members.forEach(member => {
-                addMember.run(groupId, member.trim());
+            let ownerMemberId = null;
+
+            cleanedMembers.forEach(member => {
+                const inserted = addMember.run(groupId, member);
+                if (member === chosenName) {
+                    ownerMemberId = Number(inserted.lastInsertRowid);
+                }
             });
 
-            return groupId;
+            const existingLink = db.prepare(`
+                SELECT id
+                FROM group_member_identity
+                WHERE group_id = ?
+                  AND (user_id = ? OR member_id = ?)
+            `).get(groupId, account.id, ownerMemberId);
+
+            if (existingLink || !ownerMemberId) {
+                throw new Error("DUPLICATE_IDENTITY");
+            }
+
+            db.prepare(`
+                INSERT INTO group_member_identity (group_id, user_id, member_id)
+                VALUES (?, ?, ?)
+            `).run(groupId, account.id, ownerMemberId);
+
+            return { groupId, ownerMemberId };
         });
 
-        const groupId = createGroup();
+        const created = createGroup();
 
         res.status(201).json({
             success: true,
             message: "Group created successfully!",
-            groupId
+            groupId: created.groupId,
+            ownerMemberId: created.ownerMemberId
         });
 
     } catch (error) {
         console.error("Create group error:", error);
+
+        if (error.message === "DUPLICATE_IDENTITY" || error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+            return res.status(409).json({
+                success: false,
+                message: "That member is already linked to an account."
+            });
+        }
+
+        if (error.code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+            return res.status(400).json({
+                success: false,
+                message: "The group could not be saved because an account or member reference was invalid."
+            });
+        }
 
         res.status(500).json({
             success: false,
