@@ -469,132 +469,22 @@ function createGroupCard(group) {
 // ==========================================
 
 function showCreateGroupForm() {
-    if (!groupsList) return;
-
-    if (document.getElementById("createGroupForm")) {
+    if (!groupsList || typeof mountCreateGroupForm !== "function") {
         return;
     }
 
-    const form = createElement(
-        "form",
-        "create-group-form"
-    );
-
-    form.id = "createGroupForm";
-
-    const heading = createElement(
-        "h3",
-        "",
-        "Create a new group"
-    );
-
-    const groupNameInput = createElement(
-        "input",
-        "group-input"
-    );
-
-    groupNameInput.type = "text";
-    groupNameInput.placeholder = "Group name";
-    groupNameInput.maxLength = 100;
-    groupNameInput.required = true;
-
-    const membersInput = createElement(
-        "input",
-        "group-input"
-    );
-
-    membersInput.type = "text";
-    membersInput.placeholder =
-        "Friend names, separated by commas";
-
-    membersInput.required = true;
-
-    const help = createElement(
-        "small",
-        "",
-        "Example: Alex, Sam, Jordan"
-    );
-
-    const submitButton = createElement(
-        "button",
-        "button button-soft",
-        "Create group"
-    );
-
-    submitButton.type = "submit";
-
-    const cancelButton = createElement(
-        "button",
-        "button button-soft",
-        "Cancel"
-    );
-
-    cancelButton.type = "button";
-
-    cancelButton.addEventListener("click", () => {
-        form.remove();
-    });
-
-    form.append(
-        heading,
-        groupNameInput,
-        membersInput,
-        help,
-        submitButton,
-        cancelButton
-    );
-
-    groupsList.prepend(form);
-
-    form.addEventListener("submit", async event => {
-        event.preventDefault();
-
-        const name = groupNameInput.value.trim();
-
-        const members = membersInput.value
-            .split(",")
-            .map(member => member.trim())
-            .filter(Boolean);
-
-        if (!name || members.length === 0) {
-            showMessage(
-                form,
-                "Enter a group name and at least one member.",
-                true
-            );
-
-            return;
-        }
-
-        if (members.length > 20) {
-            showMessage(
-                form,
-                "A group can have up to 20 members.",
-                true
-            );
-
-            return;
-        }
-
-        submitButton.disabled = true;
-
-        try {
+    mountCreateGroupForm(groupsList, {
+        showMessage,
+        onCreate: async body => {
             await apiRequest("/api/groups", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    name,
-                    members
-                })
+                body: JSON.stringify(body)
             });
 
             await loadGroups();
-
-        } catch (error) {
-            showMessage(form, error.message, true);
-            submitButton.disabled = false;
         }
     });
 }
