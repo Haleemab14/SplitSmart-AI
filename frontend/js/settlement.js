@@ -356,42 +356,6 @@ function renderSuggestions(settlements, myMemberId, canRecordNote) {
 // SETTLEMENT ACTION HANDLERS
 // ==========================================
 
-let paypalSdkPromise = null;
-
-function loadPaypalSdk(clientId) {
-    if (window.paypal?.Buttons) {
-        return Promise.resolve();
-    }
-
-    if (!clientId) {
-        return Promise.reject(new Error("PayPal Sandbox is not configured."));
-    }
-
-    if (paypalSdkPromise) {
-        return paypalSdkPromise;
-    }
-
-    paypalSdkPromise = new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture`;
-        script.onload = () => {
-            if (window.paypal?.Buttons) {
-                resolve();
-                return;
-            }
-
-            reject(new Error("PayPal Sandbox checkout did not load."));
-        };
-        script.onerror = () => {
-            paypalSdkPromise = null;
-            reject(new Error("Could not load the PayPal Sandbox checkout."));
-        };
-        document.head.appendChild(script);
-    });
-
-    return paypalSdkPromise;
-}
-
 function setCheckoutStatus(statusElement, message, state) {
     statusElement.textContent = message;
     statusElement.className = `paypal-checkout-status is-${state}`;

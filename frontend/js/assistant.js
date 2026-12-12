@@ -233,31 +233,6 @@ async function decideAction(action, card, decision, controls) {
     }
 }
 
-let finnyPaypalSdkPromise = null;
-
-function loadFinnyPaypalSdk(clientId) {
-    if (window.paypal?.Buttons) {
-        return Promise.resolve();
-    }
-
-    if (!finnyPaypalSdkPromise) {
-        finnyPaypalSdkPromise = new Promise((resolve, reject) => {
-            const script = document.createElement("script");
-            script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture`;
-            script.onload = () => window.paypal?.Buttons
-                ? resolve()
-                : reject(new Error("PayPal Sandbox checkout did not load."));
-            script.onerror = () => {
-                finnyPaypalSdkPromise = null;
-                reject(new Error("Could not load PayPal Sandbox."));
-            };
-            document.head.appendChild(script);
-        });
-    }
-
-    return finnyPaypalSdkPromise;
-}
-
 function renderReceipt(card, receipt) {
     const box = document.createElement("div");
     box.className = "finny-receipt";
@@ -290,7 +265,7 @@ async function renderPaypalApproval(card, result) {
         return;
     }
 
-    await loadFinnyPaypalSdk(config.clientId);
+    await loadPaypalSdk(config.clientId);
 
     await window.paypal.Buttons({
         style: { layout: "horizontal", color: "gold", shape: "rect", label: "paypal", height: 36 },

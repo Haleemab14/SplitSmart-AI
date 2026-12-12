@@ -11,7 +11,7 @@ router.get("/paypal/config", (req, res) => {
     res.json({
         success: true,
         enabled,
-        clientId: enabled ? process.env.PAYPAL_CLIENT_ID : null,
+        clientId: enabled ? paypal.paypalClientId() : null,
         mode: "sandbox",
         currency: "USD"
     });

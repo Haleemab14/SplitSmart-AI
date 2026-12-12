@@ -3,7 +3,6 @@
     const heading = document.getElementById("challanHeading");
     const params = new URLSearchParams(window.location.search);
     const reference = params.get("ref") || "";
-    let paypalSdkPromise = null;
 
     function money(cents) {
         return (Number(cents) / 100).toLocaleString("en-US", {
@@ -54,25 +53,6 @@
             throw error;
         }
         return data;
-    }
-
-    function loadPaypalSdk(clientId) {
-        if (window.paypal?.Buttons) return Promise.resolve();
-        if (!paypalSdkPromise) {
-            paypalSdkPromise = new Promise((resolve, reject) => {
-                const script = document.createElement("script");
-                script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture`;
-                script.onload = () => window.paypal?.Buttons
-                    ? resolve()
-                    : reject(new Error("PayPal Sandbox checkout did not load."));
-                script.onerror = () => {
-                    paypalSdkPromise = null;
-                    reject(new Error("Could not load PayPal Sandbox."));
-                };
-                document.head.appendChild(script);
-            });
-        }
-        return paypalSdkPromise;
     }
 
     async function renderPaypal(view, slot, status) {

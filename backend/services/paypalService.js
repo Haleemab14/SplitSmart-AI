@@ -4,11 +4,32 @@ function sandboxMode() {
     return String(process.env.PAYPAL_MODE || "sandbox").trim().toLowerCase() === "sandbox";
 }
 
+function readPaypalEnv(name) {
+    let value = String(process.env[name] || "").replace(/^\uFEFF/, "").trim();
+
+    if (
+        (value.startsWith("\"") && value.endsWith("\"")) ||
+        (value.startsWith("'") && value.endsWith("'"))
+    ) {
+        value = value.slice(1, -1).trim();
+    }
+
+    return /\s/.test(value) ? "" : value;
+}
+
+function paypalClientId() {
+    return readPaypalEnv("PAYPAL_CLIENT_ID");
+}
+
+function paypalClientSecret() {
+    return readPaypalEnv("PAYPAL_CLIENT_SECRET");
+}
+
 function paypalEnabled() {
     return Boolean(
         sandboxMode() &&
-        process.env.PAYPAL_CLIENT_ID &&
-        process.env.PAYPAL_CLIENT_SECRET
+        paypalClientId() &&
+        paypalClientSecret()
     );
 }
 
@@ -17,7 +38,7 @@ function assertSandbox() {
         throw new Error("SplitSmart only accepts PayPal Sandbox mode.");
     }
 
-    if (!process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_CLIENT_SECRET) {
+    if (!paypalClientId() || !paypalClientSecret()) {
         throw new Error("PayPal Sandbox is not configured.");
     }
 }
@@ -99,7 +120,7 @@ async function getAccessToken() {
     assertSandbox();
 
     const credentials = Buffer.from(
-        `${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_CLIENT_SECRET}`
+        `${paypalClientId()}:${paypalClientSecret()}`
     ).toString("base64");
 
     const response = await fetch(`${SANDBOX_BASE}/v1/oauth2/token`, {
@@ -288,6 +309,7 @@ function checkoutUrls(req) {
 }
 
 module.exports = {
+    paypalClientId,
     paypalEnabled,
     createOrder,
     captureOrder,
