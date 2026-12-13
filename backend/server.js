@@ -53,6 +53,7 @@ const memberIdentityRoutes = require("./routes/memberIdentityRoutes");
 const paymentRoutes = require("./routes/payments");
 const paymentRequestRoutes = require("./routes/paymentRequestRoutes");
 const searchRoutes = require("./routes/searchRoutes");
+const mlRoutes = require("./routes/mlRoutes");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -107,6 +108,7 @@ app.use("/api/personal-expenses", personalExpenseRoutes);
 app.use("/api", paymentRequestRoutes);
 app.use("/api", paymentRoutes);
 app.use("/api", searchRoutes);
+app.use("/api/ai", mlRoutes);
 
 app.use((error, req, res, next) => {
     console.error(error.message || "Unhandled server error.");

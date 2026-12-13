@@ -1,0 +1,11 @@
+# Production dependencies for the Render service.
+# Render uses Python 3.14.3 (PYTHON_VERSION in render.yaml).
+# numpy, pandas, and scikit-learn publish manylinux wheels for CPython 3.12, 3.13, and 3.14.
+# The same pins also publish Windows wheels for the local Python 3.15 virtual environment.
+# Test-only packages are listed in requirements-dev.txt.
+fastapi==0.168.0
+uvicorn==0.56.0
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.10.0
+joblib==1.6.0

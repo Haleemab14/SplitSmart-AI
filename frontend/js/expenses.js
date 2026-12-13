@@ -2572,3 +2572,136 @@ switchExpenseType("group");
 
 loadGroups();
 
+
+// ==========================================
+// FINNY CATEGORY SUGGESTION
+// The model label is shown as text. It is not saved.
+// ==========================================
+
+const suggestCategoryBtn = document.getElementById("suggestCategoryBtn");
+const categorySuggestion = document.getElementById("categorySuggestion");
+const suggestPersonalCategoryBtn = document.getElementById("suggestPersonalCategoryBtn");
+const personalCategorySuggestion = document.getElementById("personalCategorySuggestion");
+
+const SUGGESTION_WEEKDAYS = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday"
+];
+
+function currentWeekday() {
+    return SUGGESTION_WEEKDAYS[new Date().getDay()];
+}
+
+function setSuggestion(element, state, message) {
+    if (!element) return;
+    element.dataset.state = state;
+    element.replaceChildren();
+    element.textContent = message;
+}
+
+function showModelSuggestion(element, category, day) {
+    if (!element) return;
+    element.dataset.state = "ready";
+    element.replaceChildren();
+
+    const label = document.createElement("strong");
+    label.textContent = category;
+    element.append(
+        "Finny's machine-learning suggestion: ",
+        label,
+        `. Based on ${day}. This suggestion is not saved.`
+    );
+}
+
+async function requestCategorySuggestion(descriptionInput, amountInput, statusElement, button) {
+    if (!descriptionInput || !amountInput || !statusElement || !button) return;
+
+    const description = descriptionInput.value.trim();
+    const amount = Number(amountInput.value);
+
+    if (!description || !Number.isFinite(amount) || amount <= 0) {
+        setSuggestion(
+            statusElement,
+            "error",
+            "Enter a description and an amount before asking Finny. The expense is not saved."
+        );
+        return;
+    }
+
+    const day = currentWeekday();
+    button.disabled = true;
+    setSuggestion(statusElement, "loading", "Finny is preparing a category suggestion...");
+
+    try {
+        const response = await fetch("/api/ai/predict-category", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                description,
+                amount,
+                day_of_week: day
+            })
+        });
+
+        let data = {};
+        try {
+            data = await response.json();
+        } catch (error) {
+            data = {};
+        }
+
+        if (!response.ok || !data.success || typeof data.predicted_category !== "string") {
+            setSuggestion(
+                statusElement,
+                "error",
+                data.message || "Category suggestions are unavailable right now. You can still record the expense."
+            );
+            return;
+        }
+
+        showModelSuggestion(
+            statusElement,
+            data.predicted_category,
+            data.day_of_week || day
+        );
+    } catch (error) {
+        setSuggestion(
+            statusElement,
+            "error",
+            "Category suggestions are unavailable right now. You can still record the expense."
+        );
+    } finally {
+        button.disabled = false;
+    }
+}
+
+if (suggestCategoryBtn) {
+    suggestCategoryBtn.addEventListener("click", function () {
+        requestCategorySuggestion(
+            document.getElementById("description"),
+            document.getElementById("amount"),
+            categorySuggestion,
+            suggestCategoryBtn
+        );
+    });
+}
+
+if (suggestPersonalCategoryBtn) {
+    suggestPersonalCategoryBtn.addEventListener("click", function () {
+        requestCategorySuggestion(
+            document.getElementById("personalDescription"),
+            document.getElementById("personalAmount"),
+            personalCategorySuggestion,
+            suggestPersonalCategoryBtn
+        );
+    });
+}
+

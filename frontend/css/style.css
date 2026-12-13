@@ -3612,3 +3612,32 @@ select {
     border-color: #111;
   }
 }
+
+.category-suggest-button {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.category-suggestion {
+  margin: 8px 0 0;
+  min-height: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--primary-hover);
+}
+
+.category-suggestion.is-loading,
+.category-suggestion[data-state="loading"] {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.category-suggestion.is-error,
+.category-suggestion[data-state="error"] {
+  color: var(--danger);
+}
+
+.category-suggestion strong {
+  color: var(--navy-dark);
+}

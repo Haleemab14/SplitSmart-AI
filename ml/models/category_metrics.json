@@ -1,0 +1,968 @@
+{
+  "dataset": "ml/data/raw/train.csv",
+  "dataset_source": "AuroraGate Expense Categorization Challenge",
+  "license_verification": "unverified",
+  "seed": 42,
+  "features": [
+    "description (normalized text, TF-IDF unigrams and bigrams)",
+    "amount",
+    "day_of_week"
+  ],
+  "excluded": [
+    "transaction_id",
+    "ml/data/raw/test.csv",
+    "ml/data/raw/sample_submission.csv"
+  ],
+  "validation": {
+    "method": "StratifiedGroupKFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "group": "normalized description",
+    "validation_rows": 8400,
+    "note": "Every reported model score uses out-of-fold predictions. Training-fold accuracy is not included."
+  },
+  "keyword_baseline": {
+    "source": [
+      "backend/routes/analyticsRoutes.js",
+      "backend/services/finnyAi.js"
+    ],
+    "crosswalk": {
+      "Food": "Food & Dining",
+      "Transport": "Transportation",
+      "Entertainment": "Entertainment",
+      "Shopping": "Shopping",
+      "Accommodation": "Travel",
+      "Utilities": "Bills & Utilities",
+      "Health": "Health & Fitness",
+      "Other": "Miscellaneous"
+    },
+    "exact_rule_labels_against_dataset_names": {
+      "accuracy": 0.025476190476190475,
+      "macro_f1": 0.04355574089519043,
+      "weighted_f1": 0.041618086169691676,
+      "per_category": {
+        "Bills & Utilities": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 768
+        },
+        "Entertainment": {
+          "precision": 0.8881987577639752,
+          "recall": 0.2011251758087201,
+          "f1": 0.32798165137614677,
+          "support": 711
+        },
+        "Food & Dining": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 1096
+        },
+        "Groceries": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 1191
+        },
+        "Health & Fitness": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 697
+        },
+        "Miscellaneous": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 684
+        },
+        "Shopping": {
+          "precision": 0.29831932773109243,
+          "recall": 0.06561922365988909,
+          "f1": 0.10757575757575757,
+          "support": 1082
+        },
+        "Subscriptions": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 599
+        },
+        "Transportation": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 1138
+        },
+        "Travel": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 434
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "Bills & Utilities",
+          "Entertainment",
+          "Food & Dining",
+          "Groceries",
+          "Health & Fitness",
+          "Miscellaneous",
+          "Shopping",
+          "Subscriptions",
+          "Transportation",
+          "Travel"
+        ],
+        "rows_are_true_labels": [
+          [
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            143,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            71,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            88,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            71,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "validation_rows": 8400,
+      "zero_recall_categories": [
+        "Bills & Utilities",
+        "Food & Dining",
+        "Groceries",
+        "Health & Fitness",
+        "Miscellaneous",
+        "Subscriptions",
+        "Transportation",
+        "Travel"
+      ]
+    },
+    "crosswalk_to_dataset_labels": {
+      "accuracy": 0.23083333333333333,
+      "macro_f1": 0.25232797897849635,
+      "weighted_f1": 0.23680231641653873,
+      "per_category": {
+        "Bills & Utilities": {
+          "precision": 0.9279279279279279,
+          "recall": 0.13411458333333334,
+          "f1": 0.23435722411831628,
+          "support": 768
+        },
+        "Entertainment": {
+          "precision": 0.8881987577639752,
+          "recall": 0.2011251758087201,
+          "f1": 0.32798165137614677,
+          "support": 711
+        },
+        "Food & Dining": {
+          "precision": 0.41228070175438597,
+          "recall": 0.17153284671532848,
+          "f1": 0.2422680412371134,
+          "support": 1096
+        },
+        "Groceries": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 1191
+        },
+        "Health & Fitness": {
+          "precision": 0.7872340425531915,
+          "recall": 0.21233859397417504,
+          "f1": 0.3344632768361582,
+          "support": 697
+        },
+        "Miscellaneous": {
+          "precision": 0.10291172392543521,
+          "recall": 0.9766081871345029,
+          "f1": 0.1862020905923345,
+          "support": 684
+        },
+        "Shopping": {
+          "precision": 0.29831932773109243,
+          "recall": 0.06561922365988909,
+          "f1": 0.10757575757575757,
+          "support": 1082
+        },
+        "Subscriptions": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 599
+        },
+        "Transportation": {
+          "precision": 0.8213592233009709,
+          "recall": 0.37170474516695956,
+          "f1": 0.5117967332123412,
+          "support": 1138
+        },
+        "Travel": {
+          "precision": 0.8125,
+          "recall": 0.44930875576036866,
+          "f1": 0.5786350148367952,
+          "support": 434
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "Bills & Utilities",
+          "Entertainment",
+          "Food & Dining",
+          "Groceries",
+          "Health & Fitness",
+          "Miscellaneous",
+          "Shopping",
+          "Subscriptions",
+          "Transportation",
+          "Travel"
+        ],
+        "rows_are_true_labels": [
+          [
+            103,
+            4,
+            5,
+            0,
+            7,
+            640,
+            1,
+            0,
+            4,
+            4
+          ],
+          [
+            4,
+            143,
+            2,
+            0,
+            7,
+            551,
+            0,
+            0,
+            1,
+            3
+          ],
+          [
+            0,
+            3,
+            188,
+            0,
+            6,
+            761,
+            71,
+            0,
+            63,
+            4
+          ],
+          [
+            1,
+            2,
+            244,
+            0,
+            5,
+            922,
+            2,
+            0,
+            7,
+            8
+          ],
+          [
+            0,
+            2,
+            1,
+            0,
+            148,
+            453,
+            88,
+            0,
+            3,
+            2
+          ],
+          [
+            2,
+            1,
+            2,
+            0,
+            3,
+            668,
+            0,
+            0,
+            4,
+            4
+          ],
+          [
+            1,
+            3,
+            3,
+            0,
+            4,
+            983,
+            71,
+            0,
+            6,
+            11
+          ],
+          [
+            0,
+            1,
+            3,
+            0,
+            2,
+            583,
+            3,
+            0,
+            4,
+            3
+          ],
+          [
+            0,
+            2,
+            7,
+            0,
+            3,
+            695,
+            2,
+            0,
+            423,
+            6
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            3,
+            235,
+            0,
+            0,
+            0,
+            195
+          ]
+        ]
+      },
+      "validation_rows": 8400,
+      "zero_recall_categories": [
+        "Groceries",
+        "Subscriptions"
+      ]
+    }
+  },
+  "models": {
+    "tfidf_logistic_regression": {
+      "validation": {
+        "accuracy": 0.8939285714285714,
+        "macro_f1": 0.8882173879140778,
+        "weighted_f1": 0.8941094500954958,
+        "per_category": {
+          "Bills & Utilities": {
+            "precision": 0.895483870967742,
+            "recall": 0.9036458333333334,
+            "f1": 0.899546338302009,
+            "support": 768
+          },
+          "Entertainment": {
+            "precision": 0.8372739916550765,
+            "recall": 0.8466947960618847,
+            "f1": 0.8419580419580419,
+            "support": 711
+          },
+          "Food & Dining": {
+            "precision": 0.9073741007194245,
+            "recall": 0.9206204379562044,
+            "f1": 0.9139492753623188,
+            "support": 1096
+          },
+          "Groceries": {
+            "precision": 0.9209855564995751,
+            "recall": 0.910159529806885,
+            "f1": 0.9155405405405406,
+            "support": 1191
+          },
+          "Health & Fitness": {
+            "precision": 0.8840381991814461,
+            "recall": 0.9296987087517934,
+            "f1": 0.9062937062937063,
+            "support": 697
+          },
+          "Miscellaneous": {
+            "precision": 0.8877697841726618,
+            "recall": 0.902046783625731,
+            "f1": 0.8948513415518492,
+            "support": 684
+          },
+          "Shopping": {
+            "precision": 0.9387331256490135,
+            "recall": 0.8354898336414048,
+            "f1": 0.8841075794621027,
+            "support": 1082
+          },
+          "Subscriptions": {
+            "precision": 0.81421647819063,
+            "recall": 0.8414023372287145,
+            "f1": 0.8275862068965517,
+            "support": 599
+          },
+          "Transportation": {
+            "precision": 0.9435336976320583,
+            "recall": 0.9103690685413005,
+            "f1": 0.9266547406082289,
+            "support": 1138
+          },
+          "Travel": {
+            "precision": 0.8074656188605108,
+            "recall": 0.9470046082949308,
+            "f1": 0.8716861081654295,
+            "support": 434
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "Bills & Utilities",
+            "Entertainment",
+            "Food & Dining",
+            "Groceries",
+            "Health & Fitness",
+            "Miscellaneous",
+            "Shopping",
+            "Subscriptions",
+            "Transportation",
+            "Travel"
+          ],
+          "rows_are_true_labels": [
+            [
+              694,
+              6,
+              6,
+              11,
+              9,
+              9,
+              7,
+              9,
+              8,
+              9
+            ],
+            [
+              9,
+              602,
+              5,
+              9,
+              11,
+              5,
+              8,
+              52,
+              5,
+              5
+            ],
+            [
+              9,
+              11,
+              1009,
+              10,
+              12,
+              5,
+              8,
+              15,
+              8,
+              9
+            ],
+            [
+              15,
+              11,
+              8,
+              1084,
+              13,
+              19,
+              7,
+              8,
+              11,
+              15
+            ],
+            [
+              6,
+              6,
+              6,
+              6,
+              648,
+              5,
+              2,
+              7,
+              5,
+              6
+            ],
+            [
+              11,
+              4,
+              4,
+              8,
+              7,
+              617,
+              8,
+              6,
+              8,
+              11
+            ],
+            [
+              13,
+              26,
+              49,
+              28,
+              9,
+              10,
+              904,
+              6,
+              13,
+              24
+            ],
+            [
+              9,
+              45,
+              11,
+              5,
+              8,
+              7,
+              3,
+              504,
+              3,
+              4
+            ],
+            [
+              7,
+              7,
+              12,
+              11,
+              13,
+              14,
+              11,
+              12,
+              1036,
+              15
+            ],
+            [
+              2,
+              1,
+              2,
+              5,
+              3,
+              4,
+              5,
+              0,
+              1,
+              411
+            ]
+          ]
+        },
+        "validation_rows": 8400,
+        "zero_recall_categories": []
+      },
+      "folds": [
+        {
+          "fold": 1,
+          "validation_rows": 1680,
+          "validation_descriptions": 1195
+        },
+        {
+          "fold": 2,
+          "validation_rows": 1680,
+          "validation_descriptions": 1212
+        },
+        {
+          "fold": 3,
+          "validation_rows": 1680,
+          "validation_descriptions": 1240
+        },
+        {
+          "fold": 4,
+          "validation_rows": 1680,
+          "validation_descriptions": 1242
+        },
+        {
+          "fold": 5,
+          "validation_rows": 1680,
+          "validation_descriptions": 1236
+        }
+      ],
+      "artifact": null,
+      "acceptance": {
+        "macro_f1_at_least_0_65": true,
+        "macro_f1_exceeds_keyword_baseline": true,
+        "no_category_has_zero_recall": true,
+        "passed": true
+      }
+    },
+    "tfidf_linear_svc": {
+      "validation": {
+        "accuracy": 0.895952380952381,
+        "macro_f1": 0.8890034835584576,
+        "weighted_f1": 0.8964084239126536,
+        "per_category": {
+          "Bills & Utilities": {
+            "precision": 0.8953488372093024,
+            "recall": 0.90234375,
+            "f1": 0.8988326848249028,
+            "support": 768
+          },
+          "Entertainment": {
+            "precision": 0.8255494505494505,
+            "recall": 0.8452883263009845,
+            "f1": 0.8353022932592078,
+            "support": 711
+          },
+          "Food & Dining": {
+            "precision": 0.9316712834718375,
+            "recall": 0.9206204379562044,
+            "f1": 0.9261128958237723,
+            "support": 1096
+          },
+          "Groceries": {
+            "precision": 0.9320722269991402,
+            "recall": 0.910159529806885,
+            "f1": 0.9209855564995751,
+            "support": 1191
+          },
+          "Health & Fitness": {
+            "precision": 0.8828337874659401,
+            "recall": 0.9296987087517934,
+            "f1": 0.9056603773584906,
+            "support": 697
+          },
+          "Miscellaneous": {
+            "precision": 0.8904899135446686,
+            "recall": 0.9035087719298246,
+            "f1": 0.8969521044992743,
+            "support": 684
+          },
+          "Shopping": {
+            "precision": 0.9382591093117408,
+            "recall": 0.8567467652495379,
+            "f1": 0.8956521739130435,
+            "support": 1082
+          },
+          "Subscriptions": {
+            "precision": 0.8003169572107766,
+            "recall": 0.8430717863105175,
+            "f1": 0.8211382113821138,
+            "support": 599
+          },
+          "Transportation": {
+            "precision": 0.9425706472196901,
+            "recall": 0.9086115992970123,
+            "f1": 0.9252796420581656,
+            "support": 1138
+          },
+          "Travel": {
+            "precision": 0.8011811023622047,
+            "recall": 0.9377880184331797,
+            "f1": 0.8641188959660298,
+            "support": 434
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "Bills & Utilities",
+            "Entertainment",
+            "Food & Dining",
+            "Groceries",
+            "Health & Fitness",
+            "Miscellaneous",
+            "Shopping",
+            "Subscriptions",
+            "Transportation",
+            "Travel"
+          ],
+          "rows_are_true_labels": [
+            [
+              693,
+              7,
+              10,
+              10,
+              8,
+              9,
+              7,
+              9,
+              8,
+              7
+            ],
+            [
+              9,
+              601,
+              3,
+              9,
+              11,
+              5,
+              9,
+              53,
+              4,
+              7
+            ],
+            [
+              9,
+              11,
+              1009,
+              10,
+              12,
+              5,
+              7,
+              15,
+              8,
+              10
+            ],
+            [
+              14,
+              12,
+              9,
+              1084,
+              13,
+              18,
+              7,
+              8,
+              12,
+              14
+            ],
+            [
+              6,
+              7,
+              7,
+              5,
+              648,
+              5,
+              2,
+              8,
+              5,
+              4
+            ],
+            [
+              9,
+              6,
+              3,
+              7,
+              7,
+              618,
+              9,
+              7,
+              9,
+              9
+            ],
+            [
+              15,
+              32,
+              21,
+              16,
+              9,
+              9,
+              927,
+              13,
+              13,
+              27
+            ],
+            [
+              9,
+              44,
+              8,
+              5,
+              8,
+              7,
+              3,
+              505,
+              3,
+              7
+            ],
+            [
+              8,
+              7,
+              11,
+              12,
+              13,
+              14,
+              11,
+              12,
+              1034,
+              16
+            ],
+            [
+              2,
+              1,
+              2,
+              5,
+              5,
+              4,
+              6,
+              1,
+              1,
+              407
+            ]
+          ]
+        },
+        "validation_rows": 8400,
+        "zero_recall_categories": []
+      },
+      "folds": [
+        {
+          "fold": 1,
+          "validation_rows": 1680,
+          "validation_descriptions": 1195
+        },
+        {
+          "fold": 2,
+          "validation_rows": 1680,
+          "validation_descriptions": 1212
+        },
+        {
+          "fold": 3,
+          "validation_rows": 1680,
+          "validation_descriptions": 1240
+        },
+        {
+          "fold": 4,
+          "validation_rows": 1680,
+          "validation_descriptions": 1242
+        },
+        {
+          "fold": 5,
+          "validation_rows": 1680,
+          "validation_descriptions": 1236
+        }
+      ],
+      "artifact": "ml/models/category_classifier.joblib",
+      "acceptance": {
+        "macro_f1_at_least_0_65": true,
+        "macro_f1_exceeds_keyword_baseline": true,
+        "no_category_has_zero_recall": true,
+        "passed": true
+      }
+    }
+  },
+  "conflicting_descriptions": {
+    "descriptions": 146,
+    "rows": 1754,
+    "majority_label_ceiling_accuracy": 0.8529076396807298,
+    "note": "A repeated description with more than one category cannot be classified perfectly from the text alone. The ceiling is the share of those rows that match the description's most common label.",
+    "models": {
+      "tfidf_logistic_regression": {
+        "accuracy": 0.8323831242873432,
+        "macro_f1": 0.8179635211165601,
+        "weighted_f1": 0.8304247675197802,
+        "zero_recall_categories": []
+      },
+      "tfidf_linear_svc": {
+        "accuracy": 0.8323831242873432,
+        "macro_f1": 0.8183701036349647,
+        "weighted_f1": 0.8306189383301336,
+        "zero_recall_categories": []
+      }
+    }
+  },
+  "selected_model": "tfidf_linear_svc"
+}

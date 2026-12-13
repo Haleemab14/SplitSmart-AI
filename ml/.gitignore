@@ -1,0 +1,32 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Datasets
+data/
+datasets/
+*.csv
+*.tsv
+*.parquet
+*.jsonl
+
+# Model binaries. Metrics JSON in models/ stays visible.
+# The accepted classifier is the one artifact eligible for Git. Other binaries stay ignored.
+*.joblib
+!models/category_classifier.joblib
+*.pkl
+*.pickle
+
+# Caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Kaggle credentials and local secrets
+kaggle.json
+.kaggle/
+.env

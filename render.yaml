@@ -11,3 +11,23 @@ services:
         value: production
       - key: JWT_SECRET
         sync: false
+      - key: ML_SERVICE_TOKEN
+        sync: false
+      - key: ML_SERVICE_URL
+        fromService:
+          name: splitsmart-ml
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+  - type: web
+    name: splitsmart-ml
+    runtime: python
+    plan: free
+    rootDir: ml
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.3"
+      - key: ML_SERVICE_TOKEN
+        sync: false
