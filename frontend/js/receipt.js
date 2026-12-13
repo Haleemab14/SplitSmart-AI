@@ -63,10 +63,7 @@
 
     // Format Money
     function formatMoney(cents) {
-        return new Intl.NumberFormat("en-US", {
-            style: "currency",
-            currency: "USD"
-        }).format((Number(cents) || 0) / 100);
+        return formatDemoUsd(cents);
     }
 
     function showStatus(message, isError = false) {

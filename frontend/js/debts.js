@@ -3,10 +3,7 @@
     if (!host) return;
 
     function money(cents) {
-        return (Number(cents) / 100).toLocaleString("en-US", {
-            style: "currency",
-            currency: "USD"
-        });
+        return formatDemoUsd(cents);
     }
 
     function el(tag, className, text) {

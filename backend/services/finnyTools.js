@@ -1,13 +1,15 @@
 const crypto = require("crypto");
 const db = require("../database/db");
 const { getGroupLedger } = require("./ledger");
-const paypal = require("./paypalService");
+const { payGroupSettlement } = require("./demoSettlement");
+const { formatDemoUsd } = require("./demoWallet");
 
 const PREPARE_TOOLS = new Set([
     "prepare_expense_creation",
     "prepare_expense_update",
     "prepare_group_creation",
     "prepare_settlement",
+    "prepare_demo_payment",
     "prepare_paypal_payment",
     "prepare_payment_request",
     "prepare_receipt_processing",
@@ -15,10 +17,11 @@ const PREPARE_TOOLS = new Set([
 ]);
 
 function money(cents) {
-    const amount = Number.isInteger(cents) ? cents : Math.round(Number(cents) || 0);
-    const sign = amount < 0 ? "-" : "";
-    const absolute = Math.abs(amount);
-    return `${sign}$${Math.floor(absolute / 100)}.${String(absolute % 100).padStart(2, "0")}`;
+    return formatDemoUsd(cents);
+}
+
+function legacyPaypalAction(action) {
+    return action.status === "awaiting_paypal" || action.tool_name === "prepare_paypal_payment";
 }
 
 function clip(value, max) {
@@ -286,7 +289,7 @@ function getOutstandingSettlements(userId, args, fallbackGroupId) {
         to: item.to,
         amount: money(item.amountCents),
         amountCents: item.amountCents,
-        currency: "USD",
+        currency: "Demo USD",
         direction: !identity
             ? "group"
             : item.fromId === identity.id
@@ -474,11 +477,11 @@ function getPaymentHistory(userId, args, fallbackGroupId) {
             payer: row.payer,
             recipient: row.recipient,
             amount: money(row.amount_cents),
-            currency: row.currency || "USD",
+            currency: "Demo USD",
             reference: row.paypal_capture_id,
             capturedAt: row.captured_at
         })),
-        note: "Only status paid changes balances. A missing PayPal reference means the payment is not verified."
+        note: "Only status paid changes balances. A missing receipt reference means the payment is not verified. Demo USD has no real monetary value."
     };
 }
 
@@ -498,7 +501,7 @@ function prepareExpenseCreation(userId, args, fallbackGroupId) {
     }
 
     if (!Number.isInteger(amountCents) || amountCents < 1 || amountCents > 100000000) {
-        return { ok: false, error: "The expense needs a valid USD amount." };
+        return { ok: false, error: "The expense needs a valid Demo USD amount." };
     }
 
     if (!payer) {
@@ -524,7 +527,7 @@ function prepareExpenseCreation(userId, args, fallbackGroupId) {
             { label: "Group", value: group.name },
             { label: "Description", value: description },
             { label: "Amount", value: money(amountCents) },
-            { label: "Currency", value: "USD" },
+            { label: "Currency", value: "Demo USD" },
             { label: "Paid by", value: payer.name },
             { label: "Split", value: `Equal split across ${memberCount} active members` },
             { label: "Effect", value: "Nothing is saved until you approve." }
@@ -583,7 +586,7 @@ function prepareExpenseUpdate(userId, args, fallbackGroupId) {
     }
 
     if (!description || !Number.isInteger(amountCents) || amountCents < 1 || amountCents > 100000000) {
-        return { ok: false, error: "The update needs a description and a valid USD amount." };
+        return { ok: false, error: "The update needs a description and a valid Demo USD amount." };
     }
 
     const currentPayer = activeMembers(group.id).find(member => member.id === expense.payer_id);
@@ -684,15 +687,15 @@ function prepareSettlement(userId, args, fallbackGroupId) {
             fromName: pair.from.name,
             toName: pair.to.name,
             amountCents: pair.amountCents,
-            currency: "USD"
+            currency: "Demo USD"
         },
         [
             { label: "Group", value: pair.group.name },
             { label: "From", value: pair.from.name },
             { label: "To", value: pair.to.name },
             { label: "Amount", value: money(pair.amountCents) },
-            { label: "Currency", value: "USD" },
-            { label: "Effect", value: "Approval saves an unpaid note. Balances do not change and no PayPal payment is sent." }
+            { label: "Currency", value: "Demo USD" },
+            { label: "Effect", value: "Approval saves an unpaid note. Demo balances do not change." }
         ]
     );
 }
@@ -725,14 +728,10 @@ function preparePaypalPayment(userId, args, fallbackGroupId) {
         };
     }
 
-    if (!paypal.paypalEnabled()) {
-        return { ok: false, error: "PayPal Sandbox is not configured." };
-    }
-
     return stageAction(
         userId,
         group.id,
-        "prepare_paypal_payment",
+        "prepare_demo_payment",
         `Pay ${to.name} ${money(match.amountCents)}`,
         {
             groupId: group.id,
@@ -742,15 +741,16 @@ function preparePaypalPayment(userId, args, fallbackGroupId) {
             fromName: from.name,
             toName: to.name,
             amountCents: match.amountCents,
-            currency: "USD"
+            currency: "Demo USD"
         },
         [
             { label: "Group", value: group.name },
             { label: "From", value: from.name },
             { label: "To", value: to.name },
             { label: "Amount", value: money(match.amountCents) },
-            { label: "Currency", value: "USD" },
-            { label: "Effect", value: "Approval opens PayPal Sandbox. The settlement stays unpaid until PayPal capture is verified." }
+            { label: "Currency", value: "Demo USD" },
+            { label: "Notice", value: "Demo USD – No real monetary value" },
+            { label: "Effect", value: "Approval transfers Demo USD and marks the settlement paid only after that transfer succeeds." }
         ]
     );
 }
@@ -783,8 +783,8 @@ function preparePaymentRequest(userId, args, fallbackGroupId) {
         return {
             ok: true,
             message: reference
-                ? `Open challan.html?ref=${reference} and choose Pay Now. The amount is ${money(match.amountCents)} and it stays unpaid until PayPal verifies the capture.`
-                : `Your payment of ${money(match.amountCents)} to ${match.to} is outstanding. Open the dashboard payment requests and choose Pay Now.`
+                ? `Open challan.html?ref=${reference} and choose Confirm Demo Payment. The amount is ${money(match.amountCents)}. It stays unpaid until the demo wallet transfer succeeds. Demo USD has no real monetary value.`
+                : `Your payment of ${money(match.amountCents)} to ${match.to} is outstanding. Open the dashboard payment requests and confirm the demo payment. Demo USD has no real monetary value.`
         };
     }
 
@@ -931,6 +931,7 @@ function runTool(userId, name, args, fallbackGroupId) {
             return prepareGroupCreation(userId, input);
         case "prepare_settlement":
             return prepareSettlement(userId, input, fallbackGroupId);
+        case "prepare_demo_payment":
         case "prepare_paypal_payment":
             return preparePaypalPayment(userId, input, fallbackGroupId);
         case "prepare_payment_request":
@@ -1060,7 +1061,7 @@ function executePayload(userId, action) {
             INSERT INTO finny_notifications (
                 user_id, group_id, kind, title, body, currency
             )
-            VALUES (?, ?, 'reminder', ?, ?, 'USD')
+            VALUES (?, ?, 'reminder', ?, ?, 'Demo USD')
         `).run(userId, payload.groupId, payload.title, payload.message);
 
         return {
@@ -1104,56 +1105,34 @@ function executePayload(userId, action) {
     throw new Error("This action cannot be executed.");
 }
 
-async function executePaypal(userId, payload, urls) {
-    const returnUrl = urls && urls.returnUrl;
-    const cancelUrl = urls && urls.cancelUrl;
-    const deployedHttps = typeof returnUrl === "string" &&
-        returnUrl.startsWith("https://") &&
-        typeof cancelUrl === "string" &&
-        cancelUrl.startsWith("https://") &&
-        !/localhost|127\.0\.0\.1/i.test(returnUrl) &&
-        !/localhost|127\.0\.0\.1/i.test(cancelUrl);
-
-    if (process.env.NODE_ENV === "production" && !deployedHttps) {
-        throw new Error("PayPal Sandbox needs the deployed HTTPS address.");
-    }
-
-    if (!returnUrl || !cancelUrl) {
-        throw new Error("PayPal Sandbox needs the deployed HTTPS address.");
-    }
-
-    const checkout = require("./paypalCheckout");
-    const outcome = await checkout.startSettlementCheckout({
+function executeDemoPayment(userId, payload, actionId) {
+    const outcome = payGroupSettlement({
         userId,
-        groupId: payload.groupId,
-        fromId: payload.fromId,
-        toId: payload.toId,
-        returnUrl,
-        cancelUrl
+        groupId: Number(payload.groupId),
+        fromId: Number(payload.fromId),
+        toId: Number(payload.toId),
+        idempotencyKey: `finny${String(actionId || "").replace(/[^A-Za-z0-9_-]/g, "")}`.padEnd(8, "0").slice(0, 80)
     });
 
     if (!outcome.body.success) {
-        throw new Error(outcome.body.message || "PayPal Sandbox checkout could not start.");
-    }
-
-    if (outcome.body.next === "capture") {
-        return {
-            message: "PayPal has approved this order. Open the payment request and finish capture there. It is not marked paid yet.",
-            groupId: payload.groupId,
-            amountCents: outcome.body.amountCents,
-            currency: "USD"
-        };
+        throw new Error(outcome.body.message || "The demo payment was not recorded. The settlement is still unpaid.");
     }
 
     return {
-        orderId: outcome.body.orderId,
         groupId: payload.groupId,
         groupName: payload.groupName,
         payer: outcome.body.payer || payload.fromName,
         payee: outcome.body.payee || payload.toName,
         amountCents: outcome.body.amountCents,
-        currency: "USD",
-        message: "Sandbox order ready. Approve it in PayPal. The settlement is still unpaid."
+        currency: "Demo USD",
+        notice: "Demo USD – No real monetary value",
+        receipt: {
+            title: "Demo USD payment recorded",
+            body: outcome.body.message,
+            reference: outcome.body.receipt && outcome.body.receipt.id,
+            createdAt: outcome.body.receipt && outcome.body.receipt.createdAt
+        },
+        message: outcome.body.message
     };
 }
 
@@ -1169,7 +1148,7 @@ function publicAction(action, result) {
             Number.isInteger(payload.amountCents)
                 ? { label: "Amount", value: money(payload.amountCents) }
                 : null,
-            payload.currency ? { label: "Currency", value: payload.currency } : null
+            payload.currency ? { label: "Currency", value: "Demo USD" } : null
         ].filter(Boolean);
     } catch (error) {
         details = [];
@@ -1195,13 +1174,24 @@ async function approveAction(userId, actionId, checkoutUrlBuilder) {
         return { status: 404, body: { success: false, message: "Action not found." } };
     }
 
-    if (action.status === "executed" || action.status === "awaiting_paypal") {
+    if (action.status === "executed") {
         return {
             status: 200,
             body: {
                 success: true,
                 already: true,
                 action: publicAction(action, action.result_json ? JSON.parse(action.result_json) : null)
+            }
+        };
+    }
+
+    if (legacyPaypalAction(action)) {
+        return {
+            status: 409,
+            body: {
+                success: false,
+                legacy: true,
+                message: "This PayPal action was not paid. No Demo USD was transferred. Dismiss it to clear the card."
             }
         };
     }
@@ -1222,16 +1212,11 @@ async function approveAction(userId, actionId, checkoutUrlBuilder) {
 
     try {
         const payload = JSON.parse(action.payload_json);
-        const result = action.tool_name === "prepare_paypal_payment"
-            ? await executePaypal(
-                userId,
-                payload,
-                typeof checkoutUrlBuilder === "function" ? checkoutUrlBuilder() : null
-            )
+        const demoPayment = action.tool_name === "prepare_demo_payment";
+        const result = demoPayment
+            ? executeDemoPayment(userId, payload, action.id)
             : executePayload(userId, action);
-        const status = action.tool_name === "prepare_paypal_payment"
-            ? "awaiting_paypal"
-            : "executed";
+        const status = "executed";
 
         db.prepare(`
             UPDATE finny_actions
@@ -1277,24 +1262,51 @@ function cancelAction(userId, actionId) {
         return { status: 200, body: { success: true, already: true, action: publicAction(action, null) } };
     }
 
-    if (action.status !== "pending") {
+    if (action.status !== "pending" && action.status !== "awaiting_paypal") {
         return { status: 409, body: { success: false, message: "This action can no longer be cancelled." } };
     }
 
     const updated = db.prepare(`
         UPDATE finny_actions
         SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND user_id = ? AND status = 'pending'
-    `).run(id, userId);
+        WHERE id = ? AND user_id = ? AND status = ?
+    `).run(id, userId, action.status);
 
     if (updated.changes !== 1) {
         return { status: 409, body: { success: false, message: "This action was already handled." } };
     }
 
+    const legacy = legacyPaypalAction(action);
     return {
         status: 200,
-        body: { success: true, action: publicAction({ ...action, status: "cancelled" }, null) }
+        body: {
+            success: true,
+            message: legacy
+                ? "Legacy PayPal action dismissed. No Demo USD was transferred."
+                : "Cancelled. Nothing was changed.",
+            action: publicAction({ ...action, status: "cancelled" }, null)
+        }
     };
+}
+
+function listLegacyActions(userId) {
+    const rows = db.prepare(`
+        SELECT *
+        FROM finny_actions
+        WHERE user_id = ?
+          AND (
+              status = 'awaiting_paypal'
+              OR (status = 'pending' AND tool_name = 'prepare_paypal_payment')
+          )
+        ORDER BY created_at ASC, id ASC
+    `).all(userId);
+
+    return rows.map(row => ({
+        ...publicAction(row, null),
+        legacy: true,
+        status: row.status,
+        message: "This PayPal checkout is closed. Dismiss it to clear the card. No Demo USD will be transferred."
+    }));
 }
 
 function recordPaymentReceipt({ userId, groupId, payerName, payeeName, amountCents, currency, captureId }) {
@@ -1308,8 +1320,8 @@ function recordPaymentReceipt({ userId, groupId, payerName, payeeName, amountCen
         return receiptFromRow(existing, payerName, payeeName);
     }
 
-    const title = "PayPal Sandbox payment verified";
-    const body = `${payerName} paid ${payeeName} ${money(amountCents)} ${currency}.`;
+    const title = "Demo USD payment recorded";
+    const body = `${payerName} paid ${payeeName} ${money(amountCents)}.`;
     const result = db.prepare(`
         INSERT INTO finny_notifications (
             user_id, group_id, kind, title, body, amount_cents, currency, reference
@@ -1349,5 +1361,6 @@ module.exports = {
     runTool,
     approveAction,
     cancelAction,
+    listLegacyActions,
     recordPaymentReceipt
 };

@@ -33,22 +33,12 @@ function assertJwtSecret() {
     }
 }
 
-function assertPaypalSandbox() {
-    const mode = String(process.env.PAYPAL_MODE || "sandbox").trim().toLowerCase();
-
-    if (mode !== "sandbox") {
-        throw new Error("SplitSmart only accepts PayPal Sandbox mode.");
-    }
-}
-
 assertJwtSecret();
-assertPaypalSandbox();
 
 const db = require("./database/db");
 const authenticateUser = require("./middleware/authMiddleware");
 const { elasticConfigured } = require("./config/elastic");
 const { geminiConfigured } = require("./services/finnyAi");
-const paypal = require("./services/paypalService");
 
 const authRoutes = require("./routes/authRoutes");
 const groupRoutes = require("./routes/groupRoutes");
@@ -100,7 +90,6 @@ app.get("/api/health", (req, res) => {
         database,
         elasticsearch: elasticConfigured,
         gemini: geminiConfigured(),
-        paypalSandbox: paypal.paypalEnabled(),
         time: new Date().toISOString()
     });
 });

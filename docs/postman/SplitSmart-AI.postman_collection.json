@@ -118,7 +118,7 @@
     {
       "name": "Payments",
       "item": [
-        { "name": "PayPal config", "request": { "method": "GET", "url": "{{baseUrl}}/api/paypal/config" } },
+        { "name": "Demo wallet", "request": { "method": "GET", "url": "{{baseUrl}}/api/wallet" } },
         { "name": "My debts", "request": { "method": "GET", "url": "{{baseUrl}}/api/me/debts" } },
         {
           "name": "Open challan",
@@ -128,16 +128,16 @@
           }
         },
         {
-          "name": "Create PayPal order",
+          "name": "Confirm demo settlement",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fromId\": 1,\n  \"toId\": 2\n}"
+              "raw": "{\n  \"fromId\": 1,\n  \"toId\": 2,\n  \"idempotencyKey\": \"demo-key-0001\"\n}"
             },
-            "url": "{{baseUrl}}/api/groups/{{groupId}}/paypal/orders",
-            "description": "Amount comes from the ledger. Do not send an amount from the client."
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/demo-payments",
+            "description": "Amount comes from the ledger. Demo USD has no real monetary value. The settlement stays unpaid unless this transfer succeeds."
           }
         }
       ]

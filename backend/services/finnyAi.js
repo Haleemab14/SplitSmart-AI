@@ -1,5 +1,6 @@
 const db = require("../database/db");
 const { getGroupLedger } = require("./ledger");
+const { formatDemoUsd } = require("./demoWallet");
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
 
@@ -26,11 +27,7 @@ function geminiConfigured() {
 }
 
 function money(cents) {
-    const amount = Number.isInteger(cents) ? cents : Math.round(Number(cents) || 0);
-    const sign = amount < 0 ? "-" : "";
-    const absolute = Math.abs(amount);
-
-    return `${sign}$${Math.floor(absolute / 100)}.${String(absolute % 100).padStart(2, "0")}`;
+    return formatDemoUsd(cents);
 }
 
 function detectCategory(description) {

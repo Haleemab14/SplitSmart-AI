@@ -44,10 +44,7 @@ async function apiRequest(url, options = {}) {
 // ==========================================
 
 function formatMoney(cents) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD"
-    }).format((Number(cents) || 0) / 100);
+    return formatDemoUsd(cents);
 }
 
 
@@ -1576,7 +1573,7 @@ function renderRecentActivity(activities) {
             createElement(
                 "p",
                 "ss-activity-note",
-                "This is a recorded expense, not a completed PayPal payment."
+                "This is a recorded expense, not a completed Demo USD payment."
             )
         );
 
@@ -1823,7 +1820,7 @@ async function loadSettlementTools(groups) {
                     from: record.from,
                     to: record.to,
                     amountCents: record.amountCents,
-                    statusLabel: isPaid ? "PayPal verified" : "Unpaid note",
+                    statusLabel: isPaid ? "Demo USD paid" : "Unpaid note",
                     statusClass: isPaid ? "is-verified" : "is-note",
                     dateText: record.createdAt
                         ? new Date(record.createdAt + " UTC").toLocaleString()
@@ -1919,7 +1916,7 @@ async function searchWorkspace(query) {
         (data.results || []).slice(0, 12).forEach(item => {
             const row = document.createElement("p");
             const amount = Number.isInteger(item.amountCents)
-                ? ` ${((item.amountCents) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}`
+                ? ` ${formatDemoUsd(item.amountCents)}`
                 : "";
             row.textContent = `${item.kind}: ${item.title || item.description || item.groupName || ""}${amount}${item.groupName ? ` · ${item.groupName}` : ""}`;
             host.appendChild(row);
@@ -1928,6 +1925,7 @@ async function searchWorkspace(query) {
         host.hidden = true;
     }
 }
+
 
 startDashboard();
 

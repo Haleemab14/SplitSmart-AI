@@ -1,8 +1,8 @@
 # SplitSmart AI
 
-SplitSmart AI splits group expenses, keeps an integer-cent ledger, and collects PayPal Sandbox settlements after verified capture.
+SplitSmart AI splits group expenses, keeps an integer-cent ledger, and settles them with a simulated Demo USD wallet. Demo USD has no real monetary value.
 
-The app is Node.js, Express 5, better-sqlite3, a static frontend, JWT httpOnly cookies, and PayPal Sandbox only.
+The app is Node.js, Express 5, better-sqlite3, a static frontend, and JWT httpOnly cookies.
 
 ## Local setup
 
@@ -25,8 +25,6 @@ The server listens on `PORT`, default `3000`. Open http://localhost:3000.
 | `NODE_ENV` | `development` or `production`. Production cookies are HTTPS-only. |
 | `JWT_SECRET` | Required private signing secret. |
 | `DATABASE_PATH` | Optional SQLite file path. Use a persistent disk in production. |
-| `PAYPAL_MODE` | Must stay `sandbox`. |
-| `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` | PayPal Sandbox REST credentials. Server-side only. |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | Optional Finny model. The ledger answers if Gemini is unavailable. |
 | `ELASTICSEARCH_URL` / `ELASTICSEARCH_API_KEY` | Optional Elastic Cloud or cluster credentials. Search falls back to SQLite. |
 
@@ -34,7 +32,7 @@ The server listens on `PORT`, default `3000`. Open http://localhost:3000.
 
 - **Elasticsearch** uses the official `@elastic/elasticsearch` client for expenses, merchants, groups, and transactions. SQLite remains the financial source of truth. Search never changes balances.
 - **AG Grid Community 36.3.0** powers the dashboard Expense Explorer, the Expenses history table, and settlement history. No Enterprise features.
-- **PayPal** checkout is the existing Sandbox integration. The APIMatic PayPal Context Plugin is a Cursor development-time skill pack, not a runtime dependency.
+- **Demo wallet** is a simulated ledger. New accounts receive $5,000.00 Demo USD once. Balances are integer cents and have no real monetary value.
 - **Postman** examples live in `docs/postman/SplitSmart-AI.postman_collection.json`. They contain placeholders only.
 
 ## GitHub
@@ -53,11 +51,9 @@ Set these in the Render dashboard:
 
 - `NODE_ENV=production`
 - `JWT_SECRET`: a private random value of at least 32 characters. The server reads only the environment value and refuses known placeholders.
-- `PAYPAL_MODE=sandbox`. Any other mode stops the process. Live payments are not available.
-- `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET`: optional Sandbox credentials. Leave both empty to run without checkout.
 - Leave `GEMINI_API_KEY`, `GEMINI_MODEL`, `ELASTICSEARCH_URL`, and `ELASTICSEARCH_API_KEY` unset. Finny answers from the ledger, and search uses SQLite.
 
-Render sets `RENDER_EXTERNAL_URL` to the service's HTTPS address. Finny and Pay Now send PayPal Sandbox back to that address. Health check: `/api/health`.
+Health check: `/api/health`. Demo wallet balances are simulated and have no real monetary value.
 
 ## License
 

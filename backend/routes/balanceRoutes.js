@@ -279,7 +279,7 @@ router.post("/:groupId/settlements/record", (req, res) => {
 
         return res.status(201).json({
             success: true,
-            message: "Demo note saved. This is not a PayPal payment and does not change balances.",
+            message: "Unpaid note saved. Demo balances do not change. Demo USD has no real monetary value.",
             settlementId
         });
 

@@ -125,22 +125,21 @@
                 </div>
             </section>
 
-            <!-- PayPal Sandbox Status Banner -->
             <section class="paypal-panel">
                 <div>
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
                             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                         </svg>
-                        <h2 style="margin: 0;">PayPal Sandbox Verified Gateway</h2>
+                        <h2 style="margin: 0;">Demo Wallet</h2>
                     </div>
                     <p style="margin: 0;">
-                        SplitSmart AI uses integer-cent arithmetic and only marks settlements as paid when verified by the official PayPal Sandbox API. Real-money transfers are never processed.
+                        Settlements are paid with Demo USD only after the demo wallet transfer succeeds. Demo USD – No real monetary value.
                     </p>
                 </div>
 
                 <span id="paypalGatewayStatus" class="feature-status">
-                    Checking PayPal Gateway...
+                    Demo USD – No real monetary value
                 </span>
             </section>
 
@@ -195,7 +194,7 @@
                 <header class="card-header">
                     <div>
                         <h2 style="font-size: 15px; margin: 0; font-weight: 700;">Settlement History &amp; Audit Trail</h2>
-                        <small style="color: var(--text-muted); font-size: 12px;">Recorded transactions, PayPal captures, and payment logs</small>
+                        <small style="color: var(--text-muted); font-size: 12px;">Recorded Demo USD payments and unpaid notes. Demo USD – No real monetary value</small>
                     </div>
                     <button type="button" class="collapse-toggle" aria-expanded="true" aria-label="Collapse section">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -210,7 +209,7 @@
             </section>
 
             <footer style="text-align: center; color: var(--text-muted); font-size: 11.5px; padding: 24px 0 12px;">
-                SplitSmart AI &bull; Intelligent Bill Splitting &bull; PayPal AI Hackathon 2026
+                SplitSmart AI &bull; Intelligent Bill Splitting &bull; Demo USD – No real monetary value
             </footer>
 
         </main>
@@ -294,10 +293,10 @@
 
     <!-- Scripts -->
     <script src="js/guard.js"></script>
+    <script src="js/demo-money.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@36.3.0/dist/ag-grid-community.min.js"></script>
     <script src="js/grid.js"></script>
     <script src="js/ui-enhancements.js"></script>
-    <script src="js/paypal-sdk.js"></script>
     <script src="js/settlement.js"></script>
     <script src="js/assistant.js"></script>
     <script src="js/logout.js"></script>

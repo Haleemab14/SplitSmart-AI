@@ -1,91 +1,107 @@
 const express = require("express");
-const paypal = require("../services/paypalService");
-const checkout = require("../services/paypalCheckout");
-const { recordPaymentReceipt } = require("../services/finnyTools");
+const wallet = require("../services/demoWallet");
+const { payGroupSettlement } = require("../services/demoSettlement");
 
 const router = express.Router();
 
-router.get("/paypal/config", async (req, res) => {
-    const enabled = paypal.paypalEnabled();
-    const sdk = await paypal.sandboxSdkStatus();
+router.get("/wallet", (req, res) => {
+    res.json(wallet.walletView(req.user.id));
+});
 
-    console.info("PayPal Sandbox config", sdk.log);
-
+router.get("/wallet/transactions", (req, res) => {
     res.json({
         success: true,
-        enabled,
-        clientId: enabled && sdk.accepted && sdk.reason === "accepted" ? sdk.clientId : null,
-        mode: "sandbox",
-        currency: "USD",
-        sdkStatus: enabled ? sdk.reason : "not_configured"
+        currency: wallet.CURRENCY,
+        notice: wallet.NOTICE,
+        transactions: wallet.listTransactions(req.user.id)
     });
 });
 
-router.post("/groups/:groupId/paypal/orders", async (req, res) => {
-    const groupId = Number(req.params.groupId);
+router.post("/wallet/transfers", (req, res) => {
+    const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
+    const amountCents = req.body.amountCents;
+    const idempotencyKey = wallet.normalizeIdempotencyKey(req.body.idempotencyKey);
+
+    if (!/^[a-zA-Z0-9_]{3,25}$/.test(username)) {
+        return res.status(400).json({
+            success: false,
+            message: "Choose a SplitSmart username to pay."
+        });
+    }
+
+    if (!idempotencyKey) {
+        return res.status(400).json({
+            success: false,
+            message: "Confirm the demo payment again. Nothing was transferred."
+        });
+    }
+
+    const db = require("../database/db");
+    const recipient = db.prepare(`
+        SELECT id FROM users WHERE username = ?
+    `).get(username);
+
+    if (!recipient) {
+        return res.status(404).json({
+            success: false,
+            message: "That demo wallet recipient was not found."
+        });
+    }
 
     try {
-        const urls = paypal.checkoutUrls(req);
-        const outcome = await checkout.startSettlementCheckout({
-            userId: req.user.id,
-            groupId,
-            fromId: Number(req.body.fromId),
-            toId: Number(req.body.toId),
-            returnUrl: urls.returnUrl,
-            cancelUrl: urls.cancelUrl
+        const moved = wallet.transferDemoCredits({
+            fromUserId: req.user.id,
+            toUserId: recipient.id,
+            amountCents,
+            idempotencyKey: `transfer:${req.user.id}:${idempotencyKey}`
         });
 
-        return res.status(outcome.status).json(outcome.body);
+        return res.status(200).json({
+            success: true,
+            already: moved.already,
+            message: moved.already
+                ? "This demo payment was already recorded. Demo USD has no real monetary value."
+                : "Demo payment recorded. Demo USD has no real monetary value.",
+            currency: wallet.CURRENCY,
+            notice: wallet.NOTICE,
+            receipt: moved.receipt,
+            balanceCents: wallet.readBalance(req.user.id)
+        });
     } catch (error) {
-        console.error("PayPal create order error:", error.message);
+        const known = wallet.publicWalletError(error);
+        if (known) {
+            return res.status(known.status).json({
+                success: false,
+                message: known.message
+            });
+        }
 
+        console.error("Demo wallet transfer error:", error.message);
         return res.status(500).json({
             success: false,
-            message: "Could not create a PayPal Sandbox order."
+            message: "The demo payment could not be recorded. Nothing was transferred."
         });
     }
 });
 
-router.post("/groups/:groupId/paypal/orders/:orderId/capture", async (req, res) => {
+router.post("/groups/:groupId/demo-payments", (req, res) => {
     const groupId = Number(req.params.groupId);
-    const orderId = String(req.params.orderId || "").trim();
 
     try {
-        const outcome = await checkout.captureSettlementCheckout({
+        const outcome = payGroupSettlement({
             userId: req.user.id,
             groupId,
-            orderId
+            fromId: Number(req.body.fromId),
+            toId: Number(req.body.toId),
+            idempotencyKey: req.body.idempotencyKey
         });
-
-        if (
-            outcome.body.success &&
-            outcome.body.status === "COMPLETED" &&
-            outcome.body.payer &&
-            outcome.body.payee &&
-            outcome.body.captureId
-        ) {
-            try {
-                outcome.body.receipt = recordPaymentReceipt({
-                    userId: req.user.id,
-                    groupId,
-                    payerName: outcome.body.payer,
-                    payeeName: outcome.body.payee,
-                    amountCents: outcome.body.amountCents,
-                    currency: "USD",
-                    captureId: outcome.body.captureId
-                });
-            } catch (noticeError) {
-                console.error("Payment receipt notice failed:", noticeError.message);
-            }
-        }
 
         return res.status(outcome.status).json(outcome.body);
     } catch (error) {
-        console.error("PayPal capture error:", error.message);
-
+        console.error("Demo settlement error:", error.message);
         return res.status(500).json({
             success: false,
-            message: "Could not capture the PayPal Sandbox payment. The settlement is still unpaid."
+            message: "The demo payment could not be recorded. The settlement is still unpaid."
         });
     }
 });

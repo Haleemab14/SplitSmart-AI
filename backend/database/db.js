@@ -50,6 +50,8 @@ addColumnIfMissing("payments", "currency", "TEXT NOT NULL DEFAULT 'USD'");
 addColumnIfMissing("payments", "paypal_capture_id", "TEXT");
 addColumnIfMissing("payments", "updated_at", "TEXT");
 addColumnIfMissing("payments", "captured_at", "TEXT");
+addColumnIfMissing("payments", "demo_transaction_id", "TEXT");
+addColumnIfMissing("payment_requests", "demo_transaction_id", "TEXT");
 addColumnIfMissing("payment_requests", "recipient_user_id", "INTEGER");
 addColumnIfMissing("payment_requests", "receipt_number", "TEXT");
 addColumnIfMissing("payment_notifications", "message", "TEXT");

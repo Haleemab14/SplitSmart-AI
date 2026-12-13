@@ -1,9 +1,6 @@
 (function initSplitSmartGrid() {
     function money(cents) {
-        return (Number(cents) / 100).toLocaleString("en-US", {
-            style: "currency",
-            currency: "USD"
-        });
+        return formatDemoUsd(cents);
     }
 
     function formatDate(value) {

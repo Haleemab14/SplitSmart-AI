@@ -14,6 +14,10 @@ const expenseForm = document.getElementById("expenseForm");
 const expensesList = document.getElementById("expensesList");
 let expenseHistoryGrid = null;
 
+function demoUsd(cents) {
+    return formatDemoUsd(cents);
+}
+
 function setExpenseHistoryMessage(message) {
     if (expenseHistoryGrid) {
         expenseHistoryGrid.setGridOption("overlayNoRowsTemplate", `<span style="padding:12px;">${message}</span>`);
@@ -106,7 +110,6 @@ function showReceiptMessage(message, isError = false) {
     receiptItemsMessage.textContent = message;
     receiptItemsMessage.style.color = isError ? "red" : "green";
 }
-
 
 // ==========================================
 // GROUP / PERSONAL SWITCH
@@ -937,36 +940,28 @@ async function loadBalances(groupId) {
 
             const paid = document.createElement("p");
 
-            paid.textContent =
-                "Total paid: $" +
-                (member.totalPaid / 100).toFixed(2);
+            paid.textContent = `Total paid: ${demoUsd(member.totalPaid)}`;
 
             const share = document.createElement("p");
 
-            share.textContent =
-                "Share: $" +
-                (member.totalShare / 100).toFixed(2);
+            share.textContent = `Share: ${demoUsd(member.totalShare)}`;
 
             const balance = document.createElement("p");
             balance.className = "expense-amount";
 
-            const amount = Math.abs(
-                member.balance / 100
-            ).toFixed(2);
-
             if (member.balance > 0) {
 
                 balance.textContent =
-                    "Should receive: $" + amount;
+                    `Should receive: ${demoUsd(member.balance)}`;
 
             } else if (member.balance < 0) {
 
                 balance.textContent =
-                    "Owes: $" + amount;
+                    `Owes: ${demoUsd(Math.abs(member.balance))}`;
 
             } else {
 
-                balance.textContent = "Settled: $0.00";
+                balance.textContent = "Settled: $0.00 Demo USD";
 
             }
 
@@ -1062,8 +1057,7 @@ async function loadSettlements(groupId) {
             amount.className = "expense-amount";
 
             amount.textContent =
-                "Suggested amount: $" +
-                (settlement.amountCents / 100).toFixed(2);
+                `Suggested amount: ${demoUsd(settlement.amountCents)}`;
 
             const status = document.createElement("p");
             status.textContent = "Recommended settlement transfer";
@@ -1075,7 +1069,7 @@ async function loadSettlements(groupId) {
             settleButton.style.fontSize = "12px";
             settleButton.style.padding = "6px 12px";
             settleButton.href = `settlement.html?group=${encodeURIComponent(groupId)}`;
-            settleButton.textContent = "Settle via PayPal →";
+            settleButton.textContent = "Settle with Demo Wallet →";
 
             item.append(
                 title,
@@ -1408,7 +1402,7 @@ function renderPersonalInsights(expenses) {
 
         createStat(
             "Total Personal Spending",
-            "$" + (totalSpent / 100).toFixed(2)
+            demoUsd(totalSpent)
         ),
 
         createStat(
@@ -1418,16 +1412,14 @@ function renderPersonalInsights(expenses) {
 
         createStat(
             "Average Expense",
-            "$" + (averageExpense / 100).toFixed(2)
+            demoUsd(averageExpense)
         ),
 
         createStat(
             "Largest Expense",
             largestExpense
-                ? "$" + (
-                    Number(largestExpense.amount_cents) / 100
-                ).toFixed(2)
-                : "$0.00"
+                ? demoUsd(largestExpense.amount_cents)
+                : "$0.00 Demo USD"
         )
 
     );
@@ -1506,10 +1498,7 @@ async function loadPersonalExpenses() {
 
             amount.className = "expense-amount";
 
-            amount.textContent =
-                "$" + (
-                    Number(expense.amount_cents) / 100
-                ).toFixed(2);
+            amount.textContent = demoUsd(expense.amount_cents);
 
             const date = document.createElement("p");
 
@@ -1824,7 +1813,7 @@ function renderReceiptItems() {
         const amountWrapper = document.createElement("div");
         amountWrapper.className = "field";
         const amountLabel = document.createElement("label");
-        amountLabel.textContent = "Price ($)";
+        amountLabel.textContent = "Price (Demo USD)";
 
         const amountInput = document.createElement("input");
         amountInput.type = "number";
@@ -1915,7 +1904,7 @@ function renderReceiptItems() {
 
                 const memberShare = document.createElement("strong");
                 memberShare.textContent =
-                    "$" + (share / 100).toFixed(2);
+                    demoUsd(share);
 
                 row.append(memberName, memberShare);
                 preview.appendChild(row);
@@ -2042,7 +2031,7 @@ function updateReceiptSummary() {
     if (receiptItemsTotal) {
 
         receiptItemsTotal.textContent =
-            "$" + (total / 100).toFixed(2);
+            demoUsd(total);
 
     }
 
@@ -2078,9 +2067,9 @@ function updateReceiptSummary() {
             } else {
 
                 status +=
-                    ` • Receipt mismatch: items $${(total / 100).toFixed(2)}` +
-                    ` vs receipt $${(scannedReceiptTotalCents / 100).toFixed(2)}` +
-                    ` • Difference: $${(absoluteDifference / 100).toFixed(2)}`;
+                    ` • Receipt mismatch: items ${demoUsd(total)}` +
+                    ` vs receipt ${demoUsd(scannedReceiptTotalCents)}` +
+                    ` • Difference: ${demoUsd(absoluteDifference)}`;
 
             }
 
@@ -2232,9 +2221,7 @@ if (saveReceiptItemsBtn) {
                             .slice(0, 3)
                             .map(expense =>
 
-                                `• ${expense.description} — $${(
-                                    expense.amount_cents / 100
-                                ).toFixed(2)}`
+                                `• ${expense.description} — ${demoUsd(expense.amount_cents)}`
 
                             )
                             .join("\n");
@@ -2550,7 +2537,7 @@ if (quickScanButton) {
             if (quickReceiptStatus) {
                 const totalText = details.total === null
                     ? "Total was not detected. Enter it with the items."
-                    : `Detected total ${Number(details.total).toFixed(2)}.`;
+                    : `Detected total ${demoUsd(Math.round(Number(details.total) * 100))}.`;
                 quickReceiptStatus.textContent =
                     `Scan finished. ${totalText} Correct the items before saving.`;
             }

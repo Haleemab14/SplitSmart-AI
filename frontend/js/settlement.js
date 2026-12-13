@@ -19,7 +19,7 @@ let paypalConfig = {
     enabled: false,
     clientId: null,
     mode: "sandbox",
-    currency: "USD"
+    currency: "Demo USD"
 };
 
 // ==========================================
@@ -27,10 +27,7 @@ let paypalConfig = {
 // ==========================================
 
 function formatMoney(cents) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD"
-    }).format((Number(cents) || 0) / 100);
+    return formatDemoUsd(cents);
 }
 
 function escapeHTML(value) {
@@ -83,28 +80,8 @@ async function settlementRequest(url, options = {}) {
 // ==========================================
 
 async function checkPaypalConfig() {
-    try {
-        const data = await settlementRequest("/api/paypal/config");
-        paypalConfig = data;
-
-        if (paypalGatewayStatus) {
-            if (data.enabled) {
-                paypalGatewayStatus.textContent = "Sandbox Ready (Client ID Configured)";
-                paypalGatewayStatus.style.borderColor = "#86efac";
-                paypalGatewayStatus.style.color = "#15803d";
-                paypalGatewayStatus.style.background = "#f0fdf4";
-            } else {
-                paypalGatewayStatus.textContent = "Sandbox Mode (Keys Pending in .env)";
-                paypalGatewayStatus.style.borderColor = "#bfdbfe";
-                paypalGatewayStatus.style.color = "#2563eb";
-                paypalGatewayStatus.style.background = "#ffffff";
-            }
-        }
-    } catch (error) {
-        console.warn("PayPal config check error:", error);
-        if (paypalGatewayStatus) {
-            paypalGatewayStatus.textContent = "Gateway Offline";
-        }
+    if (paypalGatewayStatus) {
+        paypalGatewayStatus.textContent = "Demo USD – No real monetary value";
     }
 }
 
@@ -308,13 +285,13 @@ function renderSuggestions(settlements, myMemberId, canRecordNote) {
     suggestionsList.innerHTML = settlements.map(settlement => {
         const canPay = Number(myMemberId) === Number(settlement.fromId);
         const payControl = canPay
-            ? `<button type="button" class="button button-primary btn-paypal-pay"
+            ? `<button type="button" class="button button-primary btn-demo-pay"
                         data-from-id="${settlement.fromId}"
                         data-to-id="${settlement.toId}"
                         data-from-name="${escapeHTML(settlement.from)}"
                         data-to-name="${escapeHTML(settlement.to)}"
                         data-amount-cents="${settlement.amountCents}">
-                        PayPal Sandbox
+                        Confirm Demo Payment
                     </button>`
             : `<span class="section-subtitle">Waiting for ${escapeHTML(settlement.from)} to pay</span>`;
         const noteControl = canRecordNote
@@ -356,196 +333,43 @@ function renderSuggestions(settlements, myMemberId, canRecordNote) {
 // SETTLEMENT ACTION HANDLERS
 // ==========================================
 
-function setCheckoutStatus(statusElement, message, state) {
-    statusElement.textContent = message;
-    statusElement.className = `paypal-checkout-status is-${state}`;
-}
-
-async function openPaypalCheckout(button) {
-    const fromId = Number(button.dataset.fromId);
-    const toId = Number(button.dataset.toId);
-    const fromName = button.dataset.fromName;
-    const toName = button.dataset.toName;
-    const groupId = Number(groupSelect.value);
-    const card = button.closest(".settlement-item");
-
-    if (!card) return;
-
-    let checkout = card.querySelector(".paypal-checkout");
-
-    if (!checkout) {
-        checkout = document.createElement("div");
-        checkout.className = "paypal-checkout";
-        checkout.innerHTML = `
-            <p class="paypal-checkout-summary"></p>
-            <p class="paypal-checkout-status" role="status"></p>
-            <div class="paypal-button-slot"></div>
-        `;
-        card.appendChild(checkout);
-    }
-
-    const summary = checkout.querySelector(".paypal-checkout-summary");
-    const statusElement = checkout.querySelector(".paypal-checkout-status");
-    const slot = checkout.querySelector(".paypal-button-slot");
-
-    summary.textContent =
-        `${fromName} pays ${formatMoney(Number(button.dataset.amountCents))} to ${toName}. ` +
-        "The settlement stays unpaid until PayPal Sandbox confirms the capture.";
-    setCheckoutStatus(statusElement, "Waiting for Sandbox approval.", "pending");
-    checkout.hidden = false;
-
-    if (slot.dataset.ready === "true") {
-        return;
-    }
-
-    slot.dataset.ready = "true";
-    button.disabled = true;
-
-    try {
-        await loadPaypalSdk(paypalConfig.clientId);
-
-        await window.paypal.Buttons({
-            style: {
-                layout: "horizontal",
-                color: "gold",
-                shape: "rect",
-                label: "paypal",
-                height: 36
-            },
-            createOrder: async () => {
-                setCheckoutStatus(statusElement, "Creating the Sandbox order...", "pending");
-
-                const orderData = await settlementRequest(
-                    `/api/groups/${groupId}/paypal/orders`,
-                    {
-                        method: "POST",
-                        body: JSON.stringify({ fromId, toId })
-                    }
-                );
-
-                summary.textContent =
-                    `${orderData.payer || fromName} pays ${formatMoney(orderData.amountCents)} ` +
-                    `to ${orderData.payee || toName}. Approve it in the PayPal Sandbox window.`;
-
-                if (orderData.next === "capture") {
-                    const captureData = await settlementRequest(
-                        `/api/groups/${groupId}/paypal/orders/${encodeURIComponent(orderData.orderId)}/capture`,
-                        { method: "POST" }
-                    );
-                    setCheckoutStatus(
-                        statusElement,
-                        captureData.message || "PayPal Sandbox capture verified.",
-                        "success"
-                    );
-                    await loadSettlementData(groupId);
-                    throw new Error("CAPTURED");
-                }
-
-                setCheckoutStatus(
-                    statusElement,
-                    "Sandbox order created. Approve the payment to continue.",
-                    "pending"
-                );
-
-                return orderData.orderId;
-            },
-            onApprove: async (data, actions) => {
-                setCheckoutStatus(
-                    statusElement,
-                    "Approval received. Confirming the capture with SplitSmart...",
-                    "pending"
-                );
-
-                try {
-                    const captureData = await settlementRequest(
-                        `/api/groups/${groupId}/paypal/orders/${encodeURIComponent(data.orderID)}/capture`,
-                        { method: "POST" }
-                    );
-
-                    setCheckoutStatus(
-                        statusElement,
-                        captureData.message || "PayPal Sandbox capture verified.",
-                        "success"
-                    );
-                    await loadSettlementData(groupId);
-                } catch (error) {
-                    const message = error.message ||
-                        "Capture failed. The settlement is still unpaid.";
-
-                    if (error.needsApproval) {
-                        setCheckoutStatus(statusElement, message, "pending");
-
-                        if (typeof actions?.restart === "function") {
-                            return actions.restart();
-                        }
-
-                        slot.dataset.ready = "false";
-                        slot.replaceChildren();
-                        button.disabled = false;
-                        return;
-                    }
-
-                    setCheckoutStatus(statusElement, message, "failed");
-                }
-            },
-            onCancel: () => {
-                setCheckoutStatus(
-                    statusElement,
-                    "Sandbox approval was cancelled. This settlement is still unpaid.",
-                    "failed"
-                );
-            },
-            onError: (error) => {
-                if (String(error?.message || error || "").includes("CAPTURED")) {
-                    return;
-                }
-
-                setCheckoutStatus(
-                    statusElement,
-                    "PayPal Sandbox could not complete this payment. The settlement is still unpaid.",
-                    "failed"
-                );
-            }
-        }).render(slot);
-    } catch (error) {
-        slot.dataset.ready = "false";
-        button.disabled = false;
-        setCheckoutStatus(
-            statusElement,
-            error.message || "Could not open PayPal Sandbox.",
-            "failed"
-        );
-    }
-}
-
 function attachSuggestionListeners() {
-    document.querySelectorAll(".btn-paypal-pay").forEach(button => {
+    document.querySelectorAll(".btn-demo-pay").forEach(button => {
         button.addEventListener("click", async () => {
             const fromId = Number(button.dataset.fromId);
             const toId = Number(button.dataset.toId);
-            const fromName = button.dataset.fromName;
-            const toName = button.dataset.toName;
-            const amountCents = Number(button.dataset.amountCents);
             const groupId = Number(groupSelect.value);
+            if (!button.dataset.idempotencyKey) {
+                button.dataset.idempotencyKey = crypto.randomUUID();
+            }
 
-            if (!paypalConfig.enabled) {
-                const proceed = confirm(
-                    `PayPal Sandbox is not configured.\n\n` +
-                    `Would you like to record this payment (${formatMoney(amountCents)} from ${fromName} to ${toName}) as an offline settlement note instead?`
-                );
-
-                if (proceed) {
-                    await recordOfflineNote(groupId, fromId, toId, amountCents, fromName, toName);
-                }
-                return;
+            button.disabled = true;
+            if (statusElement) {
+                statusElement.textContent = "Recording the Demo USD payment...";
             }
 
             try {
-                await openPaypalCheckout(button);
-            } catch (error) {
-                console.error("PayPal checkout error:", error);
+                const result = await settlementRequest(
+                    `/api/groups/${groupId}/demo-payments`,
+                    {
+                        method: "POST",
+                        body: JSON.stringify({
+                            fromId,
+                            toId,
+                            idempotencyKey: button.dataset.idempotencyKey
+                        })
+                    }
+                );
                 if (statusElement) {
-                    statusElement.textContent = error.message || "Could not open PayPal Sandbox.";
+                    statusElement.textContent = result.message || "Demo payment recorded. Demo USD – No real monetary value.";
+                }
+                button.dataset.idempotencyKey = "";
+                await loadSettlementData(groupId);
+            } catch (error) {
+                button.disabled = false;
+                button.dataset.idempotencyKey = "";
+                if (statusElement) {
+                    statusElement.textContent = error.message || "The demo payment was not recorded. The settlement is still unpaid.";
                 }
             }
         });
@@ -566,7 +390,7 @@ function attachSuggestionListeners() {
                 `Payer: ${fromName}\n` +
                 `Payee: ${toName}\n` +
                 `Amount: ${formatMoney(amountCents)}\n\n` +
-                `Note: This will be recorded in the audit trail without processing PayPal.`
+                `Note: This records an unpaid note. Demo balances do not change. Demo USD has no real monetary value.`
             );
 
             if (!confirmNote) return;
@@ -606,7 +430,7 @@ function renderHistory(history) {
         from: record.from,
         to: record.to,
         amountCents: Number(record.amountCents) || 0,
-        status: String(record.status || "").toLowerCase() === "paid" ? "PayPal verified" : "Unpaid note",
+        status: String(record.status || "").toLowerCase() === "paid" ? "Demo USD paid" : "Unpaid note",
         createdAt: record.createdAt || ""
     }));
 
@@ -634,14 +458,23 @@ function renderHistory(history) {
                 ]
             });
         }
-        window.ssGrid.setRows(settlementHistoryGrid, rows);
-        return;
+        if (settlementHistoryGrid) {
+            window.ssGrid.setRows(settlementHistoryGrid, rows);
+            return;
+        }
     }
 
     if (!historyList) return;
-    historyList.textContent = rows.length
-        ? `${rows.length} settlement record(s)`
-        : "No settlement transactions recorded for this group yet.";
+    historyList.replaceChildren();
+    if (!rows.length) {
+        historyList.textContent = "No settlement transactions recorded for this group yet.";
+        return;
+    }
+    rows.forEach(record => {
+        const item = document.createElement("p");
+        item.textContent = `${record.from} pays ${record.to} ${formatMoney(record.amountCents)} · ${record.status}`;
+        historyList.appendChild(item);
+    });
 }
 
 // ==========================================

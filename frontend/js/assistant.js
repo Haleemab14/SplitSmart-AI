@@ -51,10 +51,7 @@ const personalSuggestions = [
 // ==========================================
 
 function formatMoney(cents) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD"
-    }).format((Number(cents) || 0) / 100);
+    return formatDemoUsd(cents);
 }
 
 // ==========================================
@@ -138,8 +135,11 @@ function renderActionCard(action) {
     const title = document.createElement("strong");
     title.textContent = action.title || "Review this action";
 
+    const legacy = action.legacy || action.status === "awaiting_paypal" || action.tool === "prepare_paypal_payment";
     const note = document.createElement("p");
-    note.textContent = "Finny prepared this. Nothing is saved until you approve.";
+    note.textContent = legacy
+        ? (action.message || "This PayPal checkout is closed. Dismiss it to clear the card. No Demo USD will be transferred.")
+        : "Finny prepared this. Nothing is saved until you approve.";
 
     card.append(title, note);
 
@@ -152,19 +152,21 @@ function renderActionCard(action) {
     const controls = document.createElement("div");
     controls.className = "finny-action-actions";
 
-    const approve = document.createElement("button");
-    approve.type = "button";
-    approve.className = "button button-primary";
-    approve.textContent = "Approve";
-
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "button button-soft";
-    cancel.textContent = "Cancel";
-
-    approve.addEventListener("click", () => decideAction(action, card, "approve", controls));
+    cancel.textContent = legacy ? "Dismiss" : "Cancel";
     cancel.addEventListener("click", () => decideAction(action, card, "cancel", controls));
-    controls.append(approve, cancel);
+    controls.append(cancel);
+
+    if (!legacy) {
+        const approve = document.createElement("button");
+        approve.type = "button";
+        approve.className = "button button-primary";
+        approve.textContent = "Approve";
+        approve.addEventListener("click", () => decideAction(action, card, "approve", controls));
+        controls.prepend(approve);
+    }
     card.appendChild(controls);
     aiChatWindow.appendChild(card);
     aiChatWindow.scrollTop = aiChatWindow.scrollHeight;
@@ -208,25 +210,19 @@ async function decideAction(action, card, decision, controls) {
         }
 
         if (decision === "cancel") {
-            setCardState(card, "failed", "Cancelled. Nothing was changed.");
-            updateAssistantStatus("Action cancelled. Nothing was changed.");
+            setCardState(card, "failed", data.message || "Cancelled. Nothing was changed.");
+            updateAssistantStatus(data.message || "Action cancelled. Nothing was changed.");
             return;
         }
 
         const result = data.action?.result || {};
 
-        if (result.orderId) {
-            setCardState(
-                card,
-                "success",
-                "Sandbox order ready. Approve it with PayPal. The settlement stays unpaid until capture is verified."
-            );
-            await renderPaypalApproval(card, result);
-            return;
+        if (result.receipt) {
+            renderReceipt(card, result.receipt);
         }
 
-        setCardState(card, "success", result.message || "Done.");
-        updateAssistantStatus(result.message || "Action completed.");
+        setCardState(card, "success", result.message || "Done. Demo USD has no real monetary value.");
+        updateAssistantStatus(result.message || "Done. Demo USD has no real monetary value.");
     } catch (error) {
         setCardState(card, "failed", error.message || "The action could not be completed.");
         updateAssistantStatus(error.message || "The action could not be completed.");
@@ -242,7 +238,7 @@ function renderReceipt(card, receipt) {
         receipt.body || "",
         receipt.reference ? `Reference: ${receipt.reference}` : "",
         receipt.createdAt ? `Date: ${receipt.createdAt}` : "",
-        "Verified by SplitSmart after PayPal capture. No email was sent."
+        "Demo USD – No real monetary value. No email was sent."
     ].filter(Boolean).forEach(text => {
         const line = document.createElement("p");
         line.textContent = text;
@@ -250,59 +246,6 @@ function renderReceipt(card, receipt) {
     });
 
     card.appendChild(box);
-}
-
-async function renderPaypalApproval(card, result) {
-    const slot = document.createElement("div");
-    slot.className = "paypal-button-slot";
-    card.appendChild(slot);
-
-    const configResponse = await fetch("/api/paypal/config", { credentials: "same-origin" });
-    const config = await configResponse.json();
-
-    if (!config.enabled || !config.clientId) {
-        setCardState(card, "failed", "PayPal Sandbox is not available in this browser.");
-        return;
-    }
-
-    await loadPaypalSdk(config.clientId);
-
-    await window.paypal.Buttons({
-        style: { layout: "horizontal", color: "gold", shape: "rect", label: "paypal", height: 36 },
-        createOrder: () => result.orderId,
-        onApprove: async (data) => {
-            updateAssistantStatus("Confirming the PayPal capture...");
-            const response = await fetch(
-                `/api/groups/${encodeURIComponent(result.groupId)}/paypal/orders/${encodeURIComponent(data.orderID)}/capture`,
-                { method: "POST", credentials: "same-origin" }
-            );
-            const capture = await response.json();
-
-            if (!response.ok || !capture.success || capture.status !== "COMPLETED") {
-                const line = document.createElement("p");
-                line.textContent = capture.message || "PayPal did not verify this payment. The settlement is still unpaid.";
-                card.appendChild(line);
-                updateAssistantStatus(line.textContent);
-                return;
-            }
-
-            updateAssistantStatus("PayPal capture verified. The settlement is paid.");
-
-            if (capture.receipt) {
-                renderReceipt(card, capture.receipt);
-            }
-        },
-        onCancel: () => {
-            const line = document.createElement("p");
-            line.textContent = "PayPal approval was cancelled. The settlement is still unpaid.";
-            card.appendChild(line);
-        },
-        onError: () => {
-            const line = document.createElement("p");
-            line.textContent = "PayPal could not open this payment. The settlement is still unpaid.";
-            card.appendChild(line);
-        }
-    }).render(slot);
 }
 
 // ==========================================
@@ -1109,7 +1052,7 @@ function answerSettlementSuggestions(data) {
         `Smart settlement suggestions for ${data.group.name}:\n\n` +
         list.join("\n") +
         `\n\nTotal pending settlement transfers: ${formatMoney(totalCents)}.\n` +
-        `Tip: Use the Settlements page to review payments or record via PayPal Sandbox.`
+        `Tip: Use the Settlements page to confirm a Demo USD payment. Demo USD has no real monetary value.`
     );
 }
 
@@ -1616,3 +1559,35 @@ function syncFinnyMode() {
 syncFinnyMode();
 
 updateAssistantSuggestions();
+
+let legacyFinnyLoaded = false;
+
+async function loadLegacyFinnyActions() {
+    if (legacyFinnyLoaded || !aiChatWindow) return;
+    legacyFinnyLoaded = true;
+
+    try {
+        const response = await fetch("/api/groups/assistant-actions/legacy", {
+            credentials: "same-origin"
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) {
+            legacyFinnyLoaded = false;
+            return;
+        }
+        (data.actions || []).forEach(action => renderActionCard(action));
+    } catch (error) {
+        legacyFinnyLoaded = false;
+    }
+}
+
+const finnyFloatingButton = document.getElementById("finnyFloatingButton");
+if (finnyFloatingButton) {
+    finnyFloatingButton.addEventListener("click", () => {
+        setTimeout(() => {
+            if (document.getElementById("finnyFloatingPanel")?.classList.contains("is-open")) {
+                loadLegacyFinnyActions();
+            }
+        }, 0);
+    });
+}

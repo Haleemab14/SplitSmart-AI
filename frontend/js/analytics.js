@@ -44,10 +44,7 @@ let analyticsRequestNumber = 0;
 // ==========================================
 
 function analyticsMoney(cents) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD"
-    }).format((Number(cents) || 0) / 100);
+    return formatDemoUsd(cents);
 }
 
 

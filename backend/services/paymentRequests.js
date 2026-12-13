@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const db = require("../database/db");
 const { getGroupLedger } = require("./ledger");
+const { formatDemoUsd } = require("./demoWallet");
 
 const REFERENCE_PATTERN = /^SS-CH-\d{8}-[A-F0-9]{8}$/;
 
@@ -86,8 +87,7 @@ function latestRequest(groupId, fromId, toId) {
 }
 
 function money(cents) {
-    const amount = Number.isInteger(cents) ? cents : 0;
-    return `$${Math.floor(amount / 100)}.${String(amount % 100).padStart(2, "0")}`;
+    return formatDemoUsd(cents);
 }
 
 function publicStatus(status) {
@@ -619,6 +619,82 @@ function cancelRequest(userId, reference) {
     return { status: 200, already: false };
 }
 
+function ensureOpenRequest(userId, groupId, fromMemberId, toMemberId, amountCents) {
+    const settlement = {
+        fromId: fromMemberId,
+        toId: toMemberId,
+        amountCents
+    };
+    const existing = openRequest(groupId, fromMemberId, toMemberId);
+
+    if (existing) {
+        const debtor = userForMember(groupId, fromMemberId);
+        const recipient = userForMember(groupId, toMemberId);
+
+        if (existing.issued_amount_cents !== amountCents) {
+            db.prepare(`
+                UPDATE payment_requests
+                SET issued_amount_cents = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND status = 'open'
+            `).run(amountCents, existing.id);
+        }
+
+        if (!existing.debtor_user_id && debtor) {
+            db.prepare(`
+                UPDATE payment_requests
+                SET debtor_user_id = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND debtor_user_id IS NULL AND status = 'open'
+            `).run(debtor.userId, existing.id);
+        }
+
+        if (!existing.recipient_user_id && recipient) {
+            db.prepare(`
+                UPDATE payment_requests
+                SET recipient_user_id = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND recipient_user_id IS NULL AND status = 'open'
+            `).run(recipient.userId, existing.id);
+        }
+
+        if (debtor) {
+            ensureDebtorNotice(
+                debtor.userId,
+                existing.id,
+                debtorNotice(settlement, groupId)
+            );
+        }
+
+        return openRequest(groupId, fromMemberId, toMemberId) || existing;
+    }
+
+    return insertRequest(userId, groupId, settlement);
+}
+
+function paidRequestSummary(groupId, fromMemberId, toMemberId, captureId) {
+    if (!captureId) return null;
+
+    const row = db.prepare(`
+        SELECT reference, receipt_number, paypal_capture_id, paid_amount_cents
+        FROM payment_requests
+        WHERE group_id = ?
+          AND from_member_id = ?
+          AND to_member_id = ?
+          AND status = 'paid'
+          AND paypal_capture_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+    `).get(groupId, fromMemberId, toMemberId, captureId);
+
+    if (!row) return null;
+
+    return {
+        reference: row.reference,
+        receiptNumber: row.receipt_number,
+        captureId: row.paypal_capture_id,
+        amountCents: row.paid_amount_cents,
+        already: true
+    };
+}
+
 function recordVerifiedRequestPayment({
     groupId,
     fromMemberId,
@@ -628,7 +704,11 @@ function recordVerifiedRequestPayment({
     paymentId
 }) {
     const request = openRequest(groupId, fromMemberId, toMemberId);
-    if (!request || !captureId) return null;
+    if (!captureId) return null;
+
+    if (!request) {
+        return paidRequestSummary(groupId, fromMemberId, toMemberId, captureId);
+    }
 
     const payer = db.prepare(`SELECT name FROM members WHERE id = ?`).get(fromMemberId);
     const payee = db.prepare(`SELECT name FROM members WHERE id = ?`).get(toMemberId);
@@ -636,16 +716,20 @@ function recordVerifiedRequestPayment({
     const updated = db.prepare(`
         UPDATE payment_requests
         SET status = 'paid',
+            currency = 'DEMO',
             paid_amount_cents = ?,
             paypal_capture_id = ?,
             paypal_payment_id = ?,
+            demo_transaction_id = ?,
             receipt_number = ?,
             paid_at = CURRENT_TIMESTAMP,
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ? AND status = 'open'
-    `).run(amountCents, captureId, paymentId, receiptNumber, request.id);
+    `).run(amountCents, captureId, paymentId, captureId, receiptNumber, request.id);
 
-    if (updated.changes !== 1) return null;
+    if (updated.changes !== 1) {
+        return paidRequestSummary(groupId, fromMemberId, toMemberId, captureId);
+    }
 
     const amount = money(amountCents);
     const payerName = payer?.name || "The payer";
@@ -657,14 +741,14 @@ function recordVerifiedRequestPayment({
         request.id,
         "debtor",
         "paid",
-        `Your payment of ${amount} to ${payeeName} was successful. Your settlement has been cleared.`
+        `Your payment of ${amount} to ${payeeName} was recorded. Demo USD has no real monetary value. Your settlement has been cleared.`
     );
     notifyUser(
         recipient ? recipient.userId : request.recipient_user_id,
         request.id,
         "recipient",
         "paid",
-        `${payerName} paid you ${amount}. The settlement has been cleared.`
+        `${payerName} paid you ${amount}. Demo USD has no real monetary value. The settlement has been cleared.`
     );
 
     if (
@@ -677,7 +761,7 @@ function recordVerifiedRequestPayment({
             request.id,
             "recipient",
             "paid",
-            `${payerName} paid you ${amount}. The settlement has been cleared.`
+            `${payerName} paid you ${amount}. Demo USD has no real monetary value. The settlement has been cleared.`
         );
     }
 
@@ -735,7 +819,7 @@ function ledgerAnswer(userId) {
             lines.push(`- ${direction} in ${item.groupName}. Capture ${item.captureId}.`);
         });
     } else {
-        lines.push("No verified PayPal payments are recorded for your linked members.");
+        lines.push("No verified Demo USD payments are recorded for your linked members.");
     }
 
     lines.push("These figures come from the verified ledger. Nothing is marked paid from this answer.");
@@ -745,6 +829,8 @@ function ledgerAnswer(userId) {
 module.exports = {
     REFERENCE_PATTERN,
     userCanPayAsPayer,
+    ensureOpenRequest,
+    paidRequestSummary,
     dashboardForUser,
     generateForUser,
     loadAuthorizedRequest,

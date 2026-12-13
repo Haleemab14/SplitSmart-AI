@@ -5,10 +5,7 @@
     const reference = params.get("ref") || "";
 
     function money(cents) {
-        return (Number(cents) / 100).toLocaleString("en-US", {
-            style: "currency",
-            currency: "USD"
-        });
+        return formatDemoUsd(cents);
     }
 
     function el(tag, className, text) {
@@ -56,70 +53,28 @@
     }
 
     async function renderPaypal(view, slot, status) {
-        const config = await api("/api/paypal/config");
-        if (!config.enabled || !config.clientId) {
-            status.textContent = "PayPal Sandbox is not configured. This request remains unpaid.";
-            return;
-        }
-
-        await loadPaypalSdk(config.clientId);
-        await window.paypal.Buttons({
-            style: { layout: "horizontal", color: "gold", shape: "rect", label: "paypal", height: 36 },
-            createOrder: async () => {
-                status.textContent = "Creating the Sandbox order from the ledger amount...";
-                const order = await api(`/api/groups/${view.group.id}/paypal/orders`, {
+        const button = el("button", "button button-primary", "Confirm Demo Payment");
+        button.type = "button";
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            status.textContent = "Recording the Demo USD payment...";
+            try {
+                const result = await api(`/api/groups/${view.group.id}/demo-payments`, {
                     method: "POST",
                     body: JSON.stringify({
                         fromId: view.payer.memberId,
-                        toId: view.recipient.memberId
+                        toId: view.recipient.memberId,
+                        idempotencyKey: crypto.randomUUID()
                     })
                 });
-
-                if (order.next === "capture") {
-                    const capture = await api(
-                        `/api/groups/${view.group.id}/paypal/orders/${encodeURIComponent(order.orderId)}/capture`,
-                        { method: "POST" }
-                    );
-                    status.textContent = capture.message || "PayPal Sandbox capture verified.";
-                    await load();
-                    throw new Error("CAPTURED");
-                }
-
-                status.textContent = `${order.payer} pays ${money(order.amountCents)} to ${order.payee}. Approve it in PayPal Sandbox.`;
-                return order.orderId;
-            },
-            onApprove: async (data) => {
-                status.textContent = "Checking the PayPal capture before anything is marked paid...";
-                for (let attempt = 0; attempt < 4; attempt += 1) {
-                    try {
-                        const capture = await api(
-                            `/api/groups/${view.group.id}/paypal/orders/${encodeURIComponent(data.orderID)}/capture`,
-                            { method: "POST" }
-                        );
-                        status.textContent = capture.message || "PayPal Sandbox capture verified.";
-                        await load();
-                        return;
-                    } catch (error) {
-                        if (error.needsApproval && attempt < 3) {
-                            status.textContent = "PayPal is still confirming approval. The request stays unpaid until capture is verified.";
-                            await new Promise(resolve => setTimeout(resolve, 800));
-                            continue;
-                        }
-                        status.textContent = error.message;
-                        return;
-                    }
-                }
-            },
-            onCancel: () => {
-                status.textContent = "Sandbox approval was cancelled. This request is still unpaid.";
-            },
-            onError: (error) => {
-                if (String(error?.message || error || "").includes("CAPTURED")) {
-                    return;
-                }
-                status.textContent = "PayPal Sandbox did not complete the payment. This request is still unpaid.";
+                status.textContent = result.message || "Demo payment recorded. Demo USD – No real monetary value.";
+                await load();
+            } catch (error) {
+                button.disabled = false;
+                status.textContent = error.message || "The demo payment was not recorded. This request is still unpaid.";
             }
-        }).render(slot);
+        });
+        slot.replaceChildren(button);
     }
 
     function render(view) {
@@ -169,7 +124,7 @@
         if (paid) {
             body.append(
                 detailRow("Date paid", formatDate(view.paidAt)),
-                detailRow("PayPal capture", view.captureId || "Unavailable")
+                detailRow("Demo receipt", view.captureId || "Unavailable")
             );
         }
         table.appendChild(body);
@@ -178,12 +133,12 @@
         if (paid) {
             footer.append(
                 el("p", "", "This receipt is proof of a verified payment. It is not an unpaid payment request."),
-                el("p", "", "The amount, people, and PayPal capture reference come from the verified payment record.")
+                el("p", "", "The amount, people, and demo receipt come from the recorded payment. Demo USD – No real monetary value.")
             );
         } else {
             footer.append(
                 el("p", "", "This is a payment request, not proof of payment."),
-                el("p", "", "Open this payment request in SplitSmart AI and complete the PayPal Sandbox checkout. It stays unpaid until PayPal verifies the payment.")
+                el("p", "", "Open this payment request in SplitSmart AI and confirm the Demo USD payment. It stays unpaid until the demo wallet transfer succeeds. Demo USD – No real monetary value.")
             );
         }
 
@@ -204,7 +159,7 @@
             screen.appendChild(el(
                 "p",
                 "challan-screen-note",
-                "This amount is no longer outstanding, so PayPal checkout is unavailable."
+                "This amount is no longer outstanding, so a demo payment is unavailable."
             ));
         }
 
@@ -219,7 +174,7 @@
 
         if (view.canPay) {
             const pay = el("div", "paypal-checkout");
-            const status = el("p", "paypal-checkout-status", "PayPal Sandbox collects the amount due. Printing does not mark this request paid.");
+            const status = el("p", "paypal-checkout-status", "Confirm Demo Payment moves Demo USD. Printing does not mark this request paid. Demo USD – No real monetary value.");
             const slot = el("div", "paypal-button-slot");
             pay.append(status, slot);
             actions.appendChild(pay);

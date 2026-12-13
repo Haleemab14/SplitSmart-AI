@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const db = require("../database/db");
+const { registerUserWithCredit, CURRENCY, NOTICE } = require("../services/demoWallet");
 const authenticateUser = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -54,15 +55,14 @@ router.post("/register", async (req, res) => {
         }
 
         const passwordHash = await bcrypt.hash(password, 12);
-
-        const result = db.prepare(`
-            INSERT INTO users (username, password_hash)
-            VALUES (?, ?)
-        `).run(username, passwordHash);
+        const created = registerUserWithCredit({
+            username,
+            passwordHash
+        });
 
         const user = {
-            id: Number(result.lastInsertRowid),
-            username
+            id: created.id,
+            username: created.username
         };
 
         const token = jwt.sign(
@@ -76,7 +76,12 @@ router.post("/register", async (req, res) => {
         res.status(201).json({
             success: true,
             message: "Account created successfully!",
-            user
+            user,
+            demoWallet: {
+                balanceCents: created.balanceCents,
+                currency: CURRENCY,
+                notice: NOTICE
+            }
         });
 
     } catch (error) {
