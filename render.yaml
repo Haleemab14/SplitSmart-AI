@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: splitsmart-ai
+    name: SplitSmart-AI
     runtime: node
     plan: free
     buildCommand: npm install
