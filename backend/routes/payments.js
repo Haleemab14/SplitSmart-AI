@@ -5,15 +5,19 @@ const { recordPaymentReceipt } = require("../services/finnyTools");
 
 const router = express.Router();
 
-router.get("/paypal/config", (req, res) => {
+router.get("/paypal/config", async (req, res) => {
     const enabled = paypal.paypalEnabled();
+    const sdk = await paypal.sandboxSdkStatus();
+
+    console.info("PayPal Sandbox config", sdk.log);
 
     res.json({
         success: true,
         enabled,
-        clientId: enabled ? paypal.paypalClientId() : null,
+        clientId: enabled && sdk.accepted && sdk.reason === "accepted" ? sdk.clientId : null,
         mode: "sandbox",
-        currency: "USD"
+        currency: "USD",
+        sdkStatus: enabled ? sdk.reason : "not_configured"
     });
 });
 

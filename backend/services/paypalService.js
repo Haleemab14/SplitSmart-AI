@@ -1,4 +1,5 @@
 const SANDBOX_BASE = "https://api-m.sandbox.paypal.com";
+const { paypalClientIdShape } = require("../../frontend/js/paypal-sdk");
 
 function sandboxMode() {
     return String(process.env.PAYPAL_MODE || "sandbox").trim().toLowerCase() === "sandbox";
@@ -308,9 +309,125 @@ function checkoutUrls(req) {
     };
 }
 
+let sandboxSdkCache = null;
+
+function clearSandboxSdkCache() {
+    sandboxSdkCache = null;
+}
+
+function sandboxTokenUrl() {
+    const url = `${SANDBOX_BASE}/v1/oauth2/token`;
+
+    if (url !== "https://api-m.sandbox.paypal.com/v1/oauth2/token") {
+        return "";
+    }
+
+    return url;
+}
+
+async function sandboxSdkStatus(fetchImpl) {
+    const clientId = paypalClientId();
+    const clientSecret = paypalClientSecret();
+    const log = {
+        mode: "sandbox",
+        accepted: false,
+        status: 0,
+        reason: "not_configured",
+        clientIdLength: clientId.length,
+        clientIdShape: paypalClientIdShape(clientId)
+    };
+
+    if (!paypalEnabled() || !sandboxTokenUrl()) {
+        return {
+            accepted: false,
+            clientId: null,
+            reason: "not_configured",
+            log
+        };
+    }
+
+    if (!fetchImpl && sandboxSdkCache) {
+        return sandboxSdkCache;
+    }
+
+    let result;
+
+    try {
+        const response = await (fetchImpl || fetch)(sandboxTokenUrl(), {
+            method: "POST",
+            headers: {
+                Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+                "Content-Type": "application/x-www-form-urlencoded"
+            },
+            body: "grant_type=client_credentials"
+        });
+        const text = typeof response.text === "function" ? await response.text() : "";
+        let data = {};
+
+        if (text) {
+            try {
+                data = JSON.parse(text);
+            } catch (parseError) {
+                data = {};
+            }
+        }
+
+        const status = Number(response.status) || 0;
+        const tokenAccepted = status >= 200 &&
+            status < 300 &&
+            typeof data.access_token === "string" &&
+            data.access_token.length > 0;
+
+        log.status = status;
+
+        if (tokenAccepted) {
+            log.accepted = true;
+            log.reason = "accepted";
+            result = {
+                accepted: true,
+                clientId,
+                reason: "accepted",
+                log
+            };
+        } else if (status >= 500 || status === 0) {
+            log.reason = "unreachable";
+            result = {
+                accepted: false,
+                clientId: null,
+                reason: "unreachable",
+                log
+            };
+        } else {
+            log.reason = "invalid_credentials";
+            result = {
+                accepted: false,
+                clientId: null,
+                reason: "invalid_credentials",
+                log
+            };
+        }
+    } catch (error) {
+        log.reason = "unreachable";
+        result = {
+            accepted: false,
+            clientId: null,
+            reason: "unreachable",
+            log
+        };
+    }
+
+    if (!fetchImpl && result.reason !== "unreachable") {
+        sandboxSdkCache = result;
+    }
+
+    return result;
+}
+
 module.exports = {
     paypalClientId,
     paypalEnabled,
+    sandboxSdkStatus,
+    clearSandboxSdkCache,
     createOrder,
     captureOrder,
     getOrder,
