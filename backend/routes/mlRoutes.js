@@ -12,7 +12,7 @@ const WEEKDAYS = [
     "Sunday"
 ];
 const ACCEPTED_MODEL = "tfidf_linear_svc";
-const REQUEST_TIMEOUT_MS = 8000;
+const REQUEST_TIMEOUT_MS = 60000;
 
 function unavailable(res) {
     return res.status(503).json({
@@ -169,17 +169,24 @@ router.post("/predict-category", async (req, res) => {
             redirect: "error"
         });
 
-        if (!response.ok) return unavailable(res);
+        if (!response.ok) {
+            console.error(`ML category service returned HTTP ${response.status}.`);
+            return unavailable(res);
+        }
 
         let payload;
         try {
             payload = await response.json();
         } catch (error) {
+            console.error("ML category service returned invalid JSON.");
             return unavailable(res);
         }
 
         const suggestion = acceptedSuggestion(payload);
-        if (!suggestion) return unavailable(res);
+        if (!suggestion) {
+            console.error("ML category service returned an invalid prediction payload.");
+            return unavailable(res);
+        }
 
         return res.json({
             success: true,
@@ -188,7 +195,10 @@ router.post("/predict-category", async (req, res) => {
             ...suggestion
         });
     } catch (error) {
-        console.error("ML category service is unavailable.");
+        const reason = error && (error.code || error.name)
+            ? String(error.code || error.name).slice(0, 80)
+            : "UnknownError";
+        console.error(`ML category request failed: ${reason}.`);
         return unavailable(res);
     }
 });
