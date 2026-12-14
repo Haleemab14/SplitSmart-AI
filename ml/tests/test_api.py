@@ -107,7 +107,10 @@ class CategoryApiTests(unittest.TestCase):
         body = response.json()
         self.assertEqual(body["predicted_category"], expected_category)
         self.assertEqual(body["model_name"], "tfidf_linear_svc")
-        self.assertEqual(body["model_version"], "tfidf_linear_svc-seed42-rows8400")
+        self.assertEqual(
+            body["model_version"],
+            f"tfidf_linear_svc-seed{artifact['seed']}-rows{artifact['training_rows']}",
+        )
         self.assertEqual(body["validation_accuracy"], validation["accuracy"])
         self.assertEqual(body["validation_macro_f1"], validation["macro_f1"])
         self.assertEqual(body["validation_weighted_f1"], validation["weighted_f1"])
@@ -219,7 +222,11 @@ class CategoryApiTests(unittest.TestCase):
         self.assertEqual(body["status"], "ok")
         self.assertTrue(body["modelLoaded"])
         self.assertEqual(body["model_name"], "tfidf_linear_svc")
-        self.assertEqual(body["model_version"], "tfidf_linear_svc-seed42-rows8400")
+        loaded = joblib.load(DEFAULT_MODEL_PATH)
+        self.assertEqual(
+            body["model_version"],
+            f"tfidf_linear_svc-seed{loaded['seed']}-rows{loaded['training_rows']}",
+        )
         self.assertEqual(body["validation_accuracy"], validation["accuracy"])
         self.assertEqual(body["validation_macro_f1"], validation["macro_f1"])
         self.assertEqual(body["validation_weighted_f1"], validation["weighted_f1"])
@@ -282,6 +289,67 @@ class CategoryApiTests(unittest.TestCase):
         self.assertEqual(ready.status_code, 200)
         self.assertEqual(ready.json(), {"status": "ready", "modelLoaded": True})
         self.assertNotIn(TEST_TOKEN, json.dumps(ready.json()))
+
+    def test_natural_language_categories_and_uncertainty(self):
+        from evaluate import normalize_description
+
+        cases = [
+            ("Uber ride", 12, "Monday", "Transportation"),
+            ("Netflix monthly subscription", 15, "Monday", "Subscriptions"),
+            ("Spotify monthly subscription", 10, "Sunday", "Subscriptions"),
+            ("Dinner", 12, "Monday", "Food & Dining"),
+            ("Dinner at a restaurant", 12, "Monday", "Food & Dining"),
+            ("Grocery shopping", 45, "Tuesday", "Groceries"),
+            ("Electricity bill", 80, "Wednesday", "Bills & Utilities"),
+            ("Hotel booking", 150, "Thursday", "Travel"),
+            ("Pharmacy medicine", 20, "Friday", "Health & Fitness"),
+            ("Movie tickets", 25, "Saturday", "Entertainment"),
+        ]
+        varied = [
+            ("weekly supermarket trip", 58.20, "Saturday", "Groceries", True),
+            ("AT&T wireless payment", 88, "Friday", "Bills & Utilities", False),
+            ("paid the power company", 96.50, "Thursday", "Bills & Utilities", True),
+            ("cab to the station", 19, "Thursday", "Transportation", False),
+        ]
+        with self._client(DEFAULT_MODEL_PATH, DEFAULT_METRICS_PATH) as client:
+            for description, amount, day, expected in cases:
+                response = self._predict(client, {
+                    "description": description,
+                    "amount": amount,
+                    "day_of_week": day,
+                })
+                body = response.json()
+                self.assertEqual(response.status_code, 200, description)
+                self.assertEqual(body["predicted_category"], expected, description)
+                self.assertFalse(body["uncertain"], description)
+                self.assertNotIn("review_message", body)
+            for description, amount, day, expected, uncertain in varied:
+                response = self._predict(client, {
+                    "description": description,
+                    "amount": amount,
+                    "day_of_week": day,
+                })
+                body = response.json()
+                self.assertEqual(response.status_code, 200, description)
+                self.assertEqual(body["predicted_category"], expected, description)
+                self.assertEqual(body["uncertain"], uncertain, description)
+
+            ambiguous = self._predict(client, {
+                "description": "qqqq zzz expense note",
+                "amount": 20,
+                "day_of_week": "Monday",
+            })
+        ambiguous_body = ambiguous.json()
+        self.assertEqual(ambiguous.status_code, 200)
+        self.assertTrue(ambiguous_body["uncertain"])
+        self.assertIn("not saved", ambiguous_body["review_message"].lower())
+        self.assertIn("predicted_category", ambiguous_body)
+        self.assertEqual(
+            normalize_description("AT&T wireless payment"),
+            "att wireless payment",
+        )
+        self.assertNotIn(" at ", f" {normalize_description('AT&T wireless')} ")
+        self.assertIn(" at ", f" {normalize_description('Dinner at a restaurant')} ")
 
 
 if __name__ == "__main__":

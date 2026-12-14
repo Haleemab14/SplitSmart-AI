@@ -2,6 +2,7 @@
 const express = require("express");
 const db = require("../database/db");
 const { userCanAccessGroup } = require("../services/groupAccess");
+const { readStoredCategory } = require("../services/expenseCategory");
 
 const router = express.Router();
 
@@ -68,7 +69,8 @@ router.get("/:groupId/expenses", (req, res) => {
 
 router.post("/:groupId/expenses", (req, res) => {
     const groupId = Number(req.params.groupId);
-    const { description, amount, payerId } = req.body;
+    const { description, amount, payerId, category } = req.body || {};
+    const storedCategory = readStoredCategory(category);
 
     if (!Number.isInteger(groupId) || groupId <= 0) {
         return res.status(400).json({
@@ -90,6 +92,13 @@ router.post("/:groupId/expenses", (req, res) => {
         return res.status(400).json({
             success: false,
             message: "Please enter valid expense details."
+        });
+    }
+
+    if (!storedCategory.ok) {
+        return res.status(400).json({
+            success: false,
+            message: "Choose one of the expense categories, or leave the category blank."
         });
     }
 
@@ -133,13 +142,14 @@ router.post("/:groupId/expenses", (req, res) => {
         const createExpense = db.transaction(() => {
             const result = db.prepare(`
                 INSERT INTO expenses
-                (group_id, description, amount_cents, payer_id)
-                VALUES (?, ?, ?, ?)
+                (group_id, description, amount_cents, payer_id, category)
+                VALUES (?, ?, ?, ?, ?)
             `).run(
                 groupId,
                 description.trim(),
                 amountCents,
-                payerId
+                payerId,
+                storedCategory.category
             );
 
             const expenseId = Number(result.lastInsertRowid);

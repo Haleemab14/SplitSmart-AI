@@ -508,7 +508,59 @@ async function main() {
             throughNode.body.predicted_category === direct.body.predicted_category &&
             throughNode.body.model_name === "tfidf_linear_svc" &&
             throughNode.body.prediction_score === direct.body.prediction_score &&
-            throughNode.body.predicted_category === "Bills & Utilities"
+            throughNode.body.uncertain === direct.body.uncertain
+        );
+        const beforeSuggestions = db.prepare("SELECT COUNT(*) AS count FROM expenses").get().count;
+        const canonical = [
+            ["Uber ride", 12, "Monday", "Transportation"],
+            ["Netflix monthly subscription", 15, "Monday", "Subscriptions"],
+            ["Spotify monthly subscription", 10, "Sunday", "Subscriptions"],
+            ["Dinner", 12, "Monday", "Food & Dining"],
+            ["Dinner at a restaurant", 12, "Monday", "Food & Dining"],
+            ["Grocery shopping", 45, "Tuesday", "Groceries"],
+            ["Electricity bill", 80, "Wednesday", "Bills & Utilities"],
+            ["Hotel booking", 150, "Thursday", "Travel"],
+            ["Pharmacy medicine", 20, "Friday", "Health & Fitness"],
+            ["Movie tickets", 25, "Saturday", "Entertainment"]
+        ];
+        const canonicalResults = [];
+        for (const [description, amount, day, expected] of canonical) {
+            const result = await request(server, {
+                method: "POST",
+                url: "/api/ai/predict-category",
+                cookie,
+                body: { description, amount, day_of_week: day }
+            });
+            canonicalResults.push(
+                result.status === 200 &&
+                result.body.predicted_category === expected &&
+                result.body.uncertain === false &&
+                !JSON.stringify(result.body).includes(serviceToken)
+            );
+        }
+        check(
+            "natural-language examples keep their expected categories",
+            canonicalResults.every(Boolean)
+        );
+        const uncertain = await request(server, {
+            method: "POST",
+            url: "/api/ai/predict-category",
+            cookie,
+            body: {
+                description: "qqqq zzz expense note",
+                amount: 20,
+                day_of_week: "Monday"
+            }
+        });
+        const afterSuggestions = db.prepare("SELECT COUNT(*) AS count FROM expenses").get().count;
+        check(
+            "an uncertain suggestion is labeled for review and is not saved",
+            uncertain.status === 200 &&
+            uncertain.body.uncertain === true &&
+            typeof uncertain.body.predicted_category === "string" &&
+            typeof uncertain.body.review_message === "string" &&
+            uncertain.body.review_message.toLowerCase().includes("not saved") &&
+            afterSuggestions === beforeSuggestions
         );
     } finally {
         pythonProcess.kill();

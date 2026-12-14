@@ -143,6 +143,15 @@ function acceptedSuggestion(payload) {
         suggestion.prediction_score = payload.prediction_score;
     }
 
+    if (Object.prototype.hasOwnProperty.call(payload, "uncertain")) {
+        if (typeof payload.uncertain !== "boolean") return null;
+        suggestion.uncertain = payload.uncertain;
+    }
+
+    if (payload.uncertain === true && typeof payload.review_message === "string") {
+        suggestion.review_message = payload.review_message;
+    }
+
     return suggestion;
 }
 

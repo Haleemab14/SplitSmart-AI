@@ -136,6 +136,11 @@
                         Suggest category with AI
                     </button>
                     <p id="categorySuggestion" class="category-suggestion" role="status" data-state="idle"></p>
+                    <div id="categoryReview" class="category-review" hidden>
+                        <label for="categoryReviewSelect">Select a category to continue</label>
+                        <select id="categoryReviewSelect"></select>
+                        <p>Finny's guess is not saved automatically. The category you choose is saved with the expense.</p>
+                    </div>
 
                     <button type="submit" id="addExpenseBtn" class="button button-primary form-submit" disabled>
                         Record Group Expense →
@@ -165,6 +170,11 @@
                         Suggest category with AI
                     </button>
                     <p id="personalCategorySuggestion" class="category-suggestion" role="status" data-state="idle"></p>
+                    <div id="personalCategoryReview" class="category-review" hidden>
+                        <label for="personalCategoryReviewSelect">Select a category to continue</label>
+                        <select id="personalCategoryReviewSelect"></select>
+                        <p>Finny's guess is not saved automatically. The category you choose is saved with the expense.</p>
+                    </div>
 
                     <button type="submit" id="addPersonalExpenseBtn" class="button button-primary form-submit">
                         Record Personal Expense →
@@ -565,7 +575,8 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="js/receipt-ocr.js"></script>
-<script src="js/expenses.js"></script>
+    <script src="js/categoryReview.js"></script>
+    <script src="js/expenses.js"></script>
 <script src="js/analytics.js"></script>
 <script src="js/assistant.js"></script>
 <script src="js/logout.js"></script>

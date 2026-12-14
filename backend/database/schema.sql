@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS expenses (
     amount_cents INTEGER NOT NULL,
     currency TEXT DEFAULT 'USD',
     payer_id INTEGER,
+    category TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
     FOREIGN KEY (payer_id) REFERENCES members(id)
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS personal_expenses (
     description TEXT NOT NULL,
     amount_cents INTEGER NOT NULL,
     currency TEXT DEFAULT 'USD',
+    category TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );

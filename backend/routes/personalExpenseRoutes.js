@@ -6,6 +6,7 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../database/db");
+const { readStoredCategory } = require("../services/expenseCategory");
 
 // ==========================================
 // GET PERSONAL EXPENSES
@@ -40,7 +41,8 @@ router.get("/", (req, res) => {
 // ==========================================
 
 router.post("/", (req, res) => {
-    const { description, amount } = req.body;
+    const { description, amount, category } = req.body || {};
+    const storedCategory = readStoredCategory(category);
 
     if (
         typeof description !== "string" ||
@@ -57,6 +59,13 @@ router.post("/", (req, res) => {
         });
     }
 
+    if (!storedCategory.ok) {
+        return res.status(400).json({
+            success: false,
+            message: "Choose one of the expense categories, or leave the category blank."
+        });
+    }
+
     const amountCents = Math.round(amount * 100);
 
     if (amountCents < 1) {
@@ -69,12 +78,13 @@ router.post("/", (req, res) => {
     try {
         const result = db.prepare(`
             INSERT INTO personal_expenses
-            (user_id, description, amount_cents)
-            VALUES (?, ?, ?)
+            (user_id, description, amount_cents, category)
+            VALUES (?, ?, ?, ?)
         `).run(
             req.user.id,
             description.trim(),
-            amountCents
+            amountCents,
+            storedCategory.category
         );
 
         return res.status(201).json({

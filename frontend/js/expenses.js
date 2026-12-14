@@ -117,6 +117,10 @@ function showReceiptMessage(message, isError = false) {
 
 function switchExpenseType(type) {
 
+    if (currentExpenseType !== type) {
+        clearAllExpenseSuggestions();
+    }
+
     currentExpenseType = type;
 
     const isGroup = type === "group";
@@ -373,7 +377,7 @@ async function loadMembers() {
         payerSelect.disabled = true;
 
         if (addExpenseBtn) {
-            addExpenseBtn.disabled = true;
+            syncGroupRecordButton();
         }
 
         setExpenseHistoryMessage("Select a group to see its expenses.");
@@ -420,7 +424,7 @@ async function loadMembers() {
         payerSelect.disabled = currentMembers.length === 0;
 
         if (addExpenseBtn) {
-            addExpenseBtn.disabled = currentMembers.length === 0;
+            syncGroupRecordButton();
         }
 
         updateExpenseMemberFilter();
@@ -583,8 +587,13 @@ function renderGroupExpenses() {
             expense.group_name || ""
         ).toLowerCase();
 
+        const category = (
+            expense.category || ""
+        ).toLowerCase();
+
         const matchesSearch =
             description.includes(searchTerm) ||
+            category.includes(searchTerm) ||
             payer.includes(searchTerm) ||
             groupName.includes(searchTerm);
 
@@ -615,6 +624,9 @@ function renderGroupExpenses() {
     const rows = filteredExpenses.map(expense => ({
         id: expense.id,
         description: expense.description || "Untitled expense",
+        category: categoryReviewApi()
+            ? categoryReviewApi().historyCategoryText(expense.category)
+            : "",
         groupName: expense.group_name || "Unknown group",
         amountCents: Number(expense.amount_cents) || 0,
         payerName: expense.payer_name || "Unknown",
@@ -628,6 +640,7 @@ function renderGroupExpenses() {
                 overlayNoRowsTemplate: '<span style="padding:12px;">No expenses match your filters.</span>',
                 columnDefs: [
                     { field: "description", headerName: "Description", flex: 2, minWidth: 180 },
+                    { field: "category", headerName: "Category", flex: 1, minWidth: 140 },
                     { field: "groupName", headerName: "Group", flex: 1, minWidth: 120 },
                     {
                         field: "amountCents",
@@ -685,7 +698,8 @@ function renderGroupExpenses() {
     }
     rows.forEach(row => {
         const item = document.createElement("p");
-        item.textContent = `${row.description} · ${window.ssGrid ? window.ssGrid.money(row.amountCents) : row.amountCents} · ${row.payerName}`;
+        const categoryText = row.category ? ` · ${row.category}` : "";
+        item.textContent = `${row.description}${categoryText} · ${window.ssGrid ? window.ssGrid.money(row.amountCents) : row.amountCents} · ${row.payerName}`;
         expensesList.appendChild(item);
     });
 }
@@ -1151,6 +1165,15 @@ if (expenseForm) {
 
         }
 
+        if (!suggestionAllowsRecord("categorySuggestion", "categoryReviewSelect")) {
+            showMessage(
+                "Select a category after reviewing Finny's suggestion. The category you choose is saved with the expense.",
+                true
+            );
+            syncGroupRecordButton();
+            return;
+        }
+
         addExpenseBtn.disabled = true;
 
         showMessage("Saving group expense...");
@@ -1167,13 +1190,21 @@ if (expenseForm) {
                         "Content-Type": "application/json"
                     },
 
-                    body: JSON.stringify({
-
-                        description,
-                        amount,
-                        payerId
-
-                    })
+                    body: JSON.stringify(
+                        categoryReviewApi()
+                            ? categoryReviewApi().groupExpensePayload(
+                                description,
+                                amount,
+                                payerId,
+                                categorySuggestion ? categorySuggestion.dataset.state : "idle",
+                                categoryReviewSelect ? categoryReviewSelect.value : ""
+                            )
+                            : {
+                                description,
+                                amount,
+                                payerId
+                            }
+                    )
 
                 }
             );
@@ -1204,8 +1235,7 @@ if (expenseForm) {
 
         } finally {
 
-            addExpenseBtn.disabled =
-                currentMembers.length === 0;
+            syncGroupRecordButton();
 
         }
 
@@ -1249,6 +1279,18 @@ if (personalExpenseForm) {
 
             }
 
+            if (!suggestionAllowsRecord(
+                "personalCategorySuggestion",
+                "personalCategoryReviewSelect"
+            )) {
+                showPersonalMessage(
+                    "Select a category after reviewing Finny's suggestion. The category you choose is saved with the expense.",
+                    true
+                );
+                syncPersonalRecordButton();
+                return;
+            }
+
             addPersonalExpenseBtn.disabled = true;
 
             showPersonalMessage(
@@ -1267,10 +1309,23 @@ if (personalExpenseForm) {
                             "Content-Type": "application/json"
                         },
 
-                        body: JSON.stringify({
-                            description,
-                            amount
-                        })
+                        body: JSON.stringify(
+                            categoryReviewApi()
+                                ? categoryReviewApi().personalExpensePayload(
+                                    description,
+                                    amount,
+                                    personalCategorySuggestion
+                                        ? personalCategorySuggestion.dataset.state
+                                        : "idle",
+                                    personalCategoryReviewSelect
+                                        ? personalCategoryReviewSelect.value
+                                        : ""
+                                )
+                                : {
+                                    description,
+                                    amount
+                                }
+                        )
 
                     }
                 );
@@ -1302,7 +1357,7 @@ if (personalExpenseForm) {
 
             } finally {
 
-                addPersonalExpenseBtn.disabled = false;
+                syncPersonalRecordButton();
 
             }
 
@@ -1322,14 +1377,14 @@ function renderPersonalInsights(expenses) {
         "personalSpendingInsights"
     );
 
-    if (!insightsPanel && personalHistoryPanel) {
+    if (!insightsPanel && personalExpensesList && personalExpensesList.parentNode) {
 
         insightsPanel = document.createElement("div");
 
         insightsPanel.id = "personalSpendingInsights";
         insightsPanel.className = "spending-intelligence";
 
-        personalHistoryPanel.insertBefore(
+        personalExpensesList.parentNode.insertBefore(
             insightsPanel,
             personalExpensesList
         );
@@ -1506,6 +1561,15 @@ async function loadPersonalExpenses() {
                 ? "Date: " + expense.created_at.substring(0, 10)
                 : "";
 
+            const categoryText = categoryReviewApi()
+                ? categoryReviewApi().historyCategoryText(expense.category)
+                : "";
+            const category = document.createElement("p");
+            if (categoryText) {
+                category.className = "expense-category";
+                category.textContent = "Category: " + categoryText;
+            }
+
             const deleteButton = document.createElement("button");
 
             deleteButton.type = "button";
@@ -1518,12 +1582,9 @@ async function loadPersonalExpenses() {
 
             });
 
-            item.append(
-                title,
-                amount,
-                date,
-                deleteButton
-            );
+            const parts = [title, amount, date, deleteButton];
+            if (categoryText) parts.splice(2, 0, category);
+            item.append(...parts);
 
             personalExpensesList.appendChild(item);
 
@@ -2576,12 +2637,8 @@ loadGroups();
 // ==========================================
 // FINNY CATEGORY SUGGESTION
 // The model label is shown as text. It is not saved.
+// An uncertain suggestion must be reviewed before recording.
 // ==========================================
-
-const suggestCategoryBtn = document.getElementById("suggestCategoryBtn");
-const categorySuggestion = document.getElementById("categorySuggestion");
-const suggestPersonalCategoryBtn = document.getElementById("suggestPersonalCategoryBtn");
-const personalCategorySuggestion = document.getElementById("personalCategorySuggestion");
 
 const SUGGESTION_WEEKDAYS = [
     "Sunday",
@@ -2593,22 +2650,114 @@ const SUGGESTION_WEEKDAYS = [
     "Saturday"
 ];
 
+function categoryReviewApi() {
+    return window.SplitSmartCategoryReview || null;
+}
+
+function suggestionAllowsRecord(statusId, selectId) {
+    const status = document.getElementById(statusId);
+    const select = document.getElementById(selectId);
+    const state = status && status.dataset.state ? status.dataset.state : "idle";
+    const reviewed = select ? select.value : "";
+    const api = categoryReviewApi();
+    if (!api) return state !== "uncertain";
+    return api.canRecordExpense(state, reviewed);
+}
+
+function syncGroupRecordButton() {
+    if (!addExpenseBtn) return;
+    const membersReady = currentMembers.length > 0;
+    addExpenseBtn.disabled = !membersReady ||
+        !suggestionAllowsRecord("categorySuggestion", "categoryReviewSelect");
+}
+
+function syncPersonalRecordButton() {
+    if (!addPersonalExpenseBtn) return;
+    addPersonalExpenseBtn.disabled = !suggestionAllowsRecord(
+        "personalCategorySuggestion",
+        "personalCategoryReviewSelect"
+    );
+}
+
+function fillCategoryReviewSelect(select) {
+    if (!select || select.dataset.ready === "true") return;
+    const api = categoryReviewApi();
+    const categories = api ? api.EXPENSE_CATEGORIES : [];
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Select a category";
+    select.appendChild(placeholder);
+    categories.forEach(function (category) {
+        const option = document.createElement("option");
+        option.value = category;
+        option.textContent = category;
+        select.appendChild(option);
+    });
+    select.dataset.ready = "true";
+}
+
+function hideCategoryReview(review, select) {
+    if (select) select.value = "";
+    if (review) review.hidden = true;
+}
+
+function clearExpenseSuggestion(kind) {
+    const personal = kind === "personal";
+    const status = document.getElementById(
+        personal ? "personalCategorySuggestion" : "categorySuggestion"
+    );
+    const review = document.getElementById(
+        personal ? "personalCategoryReview" : "categoryReview"
+    );
+    const select = document.getElementById(
+        personal ? "personalCategoryReviewSelect" : "categoryReviewSelect"
+    );
+    if (status) {
+        status.dataset.state = "idle";
+        status.replaceChildren();
+        status.textContent = "";
+    }
+    hideCategoryReview(review, select);
+    if (personal) syncPersonalRecordButton();
+    else syncGroupRecordButton();
+}
+
+function clearAllExpenseSuggestions() {
+    clearExpenseSuggestion("group");
+    clearExpenseSuggestion("personal");
+}
+
 function currentWeekday() {
     return SUGGESTION_WEEKDAYS[new Date().getDay()];
 }
 
-function setSuggestion(element, state, message) {
+function setSuggestion(element, review, select, state, message) {
     if (!element) return;
     element.dataset.state = state;
     element.replaceChildren();
     element.textContent = message;
+    if (state !== "uncertain") hideCategoryReview(review, select);
 }
 
-function showModelSuggestion(element, category, day) {
+function showModelSuggestion(element, review, select, category, day, uncertain) {
     if (!element) return;
-    element.dataset.state = "ready";
     element.replaceChildren();
+    if (uncertain) {
+        element.dataset.state = "uncertain";
+        const api = categoryReviewApi();
+        element.textContent = api
+            ? api.uncertainPrompt(category)
+            : "Finny is not confident about a category. Select a category below before recording. Finny's guess is not saved automatically. The category you choose is saved with the expense.";
+        fillCategoryReviewSelect(select);
+        if (select) select.value = "";
+        if (review) review.hidden = false;
+        if (select) select.focus();
+        return;
+    }
 
+    element.dataset.state = "ready";
+    hideCategoryReview(review, select);
     const label = document.createElement("strong");
     label.textContent = category;
     element.append(
@@ -2618,7 +2767,7 @@ function showModelSuggestion(element, category, day) {
     );
 }
 
-async function requestCategorySuggestion(descriptionInput, amountInput, statusElement, button) {
+async function requestCategorySuggestion(descriptionInput, amountInput, statusElement, review, select, button, syncRecord) {
     if (!descriptionInput || !amountInput || !statusElement || !button) return;
 
     const description = descriptionInput.value.trim();
@@ -2627,15 +2776,25 @@ async function requestCategorySuggestion(descriptionInput, amountInput, statusEl
     if (!description || !Number.isFinite(amount) || amount <= 0) {
         setSuggestion(
             statusElement,
+            review,
+            select,
             "error",
             "Enter a description and an amount before asking Finny. The expense is not saved."
         );
+        syncRecord();
         return;
     }
 
     const day = currentWeekday();
     button.disabled = true;
-    setSuggestion(statusElement, "loading", "Finny is preparing a category suggestion...");
+    setSuggestion(
+        statusElement,
+        review,
+        select,
+        "loading",
+        "Finny is preparing a category suggestion..."
+    );
+    syncRecord();
 
     try {
         const response = await fetch("/api/ai/predict-category", {
@@ -2661,6 +2820,8 @@ async function requestCategorySuggestion(descriptionInput, amountInput, statusEl
         if (!response.ok || !data.success || typeof data.predicted_category !== "string") {
             setSuggestion(
                 statusElement,
+                review,
+                select,
                 "error",
                 data.message || "Category suggestions are unavailable right now. You can still record the expense."
             );
@@ -2669,19 +2830,76 @@ async function requestCategorySuggestion(descriptionInput, amountInput, statusEl
 
         showModelSuggestion(
             statusElement,
+            review,
+            select,
             data.predicted_category,
-            data.day_of_week || day
+            data.day_of_week || day,
+            data.uncertain === true
         );
     } catch (error) {
         setSuggestion(
             statusElement,
+            review,
+            select,
             "error",
             "Category suggestions are unavailable right now. You can still record the expense."
         );
     } finally {
         button.disabled = false;
+        syncRecord();
     }
 }
+
+function watchExpenseDraft(descriptionInput, amountInput, kind) {
+    function clearStaleSuggestion() {
+        clearExpenseSuggestion(kind);
+    }
+    if (descriptionInput) descriptionInput.addEventListener("input", clearStaleSuggestion);
+    if (amountInput) amountInput.addEventListener("input", clearStaleSuggestion);
+}
+
+const suggestCategoryBtn = document.getElementById("suggestCategoryBtn");
+const categorySuggestion = document.getElementById("categorySuggestion");
+const categoryReview = document.getElementById("categoryReview");
+const categoryReviewSelect = document.getElementById("categoryReviewSelect");
+const suggestPersonalCategoryBtn = document.getElementById("suggestPersonalCategoryBtn");
+const personalCategorySuggestion = document.getElementById("personalCategorySuggestion");
+const personalCategoryReview = document.getElementById("personalCategoryReview");
+const personalCategoryReviewSelect = document.getElementById("personalCategoryReviewSelect");
+
+fillCategoryReviewSelect(categoryReviewSelect);
+fillCategoryReviewSelect(personalCategoryReviewSelect);
+
+if (categoryReviewSelect) {
+    categoryReviewSelect.addEventListener("change", syncGroupRecordButton);
+}
+
+if (personalCategoryReviewSelect) {
+    personalCategoryReviewSelect.addEventListener("change", syncPersonalRecordButton);
+}
+
+if (expenseForm) {
+    expenseForm.addEventListener("reset", function () {
+        clearExpenseSuggestion("group");
+    });
+}
+
+if (personalExpenseForm) {
+    personalExpenseForm.addEventListener("reset", function () {
+        clearExpenseSuggestion("personal");
+    });
+}
+
+watchExpenseDraft(
+    document.getElementById("description"),
+    document.getElementById("amount"),
+    "group"
+);
+watchExpenseDraft(
+    document.getElementById("personalDescription"),
+    document.getElementById("personalAmount"),
+    "personal"
+);
 
 if (suggestCategoryBtn) {
     suggestCategoryBtn.addEventListener("click", function () {
@@ -2689,7 +2907,10 @@ if (suggestCategoryBtn) {
             document.getElementById("description"),
             document.getElementById("amount"),
             categorySuggestion,
-            suggestCategoryBtn
+            categoryReview,
+            categoryReviewSelect,
+            suggestCategoryBtn,
+            syncGroupRecordButton
         );
     });
 }
@@ -2700,7 +2921,10 @@ if (suggestPersonalCategoryBtn) {
             document.getElementById("personalDescription"),
             document.getElementById("personalAmount"),
             personalCategorySuggestion,
-            suggestPersonalCategoryBtn
+            personalCategoryReview,
+            personalCategoryReviewSelect,
+            suggestPersonalCategoryBtn,
+            syncPersonalRecordButton
         );
     });
 }

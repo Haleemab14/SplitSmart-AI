@@ -66,9 +66,17 @@ KEYWORD_CROSSWALK = {
 }
 
 
+# The default word tokenizer splits on "&", so "AT&T" would become the ordinary
+# word "at". Rewrite the merchant name before that split. The English word "at"
+# has no ampersand and is left unchanged.
+_ATT_MERCHANT = re.compile(r"\bat\s*&\s*t\b")
+
+
 def normalize_description(value):
-    """Lowercase and collapse whitespace without deleting merchant tokens."""
-    return re.sub(r"\s+", " ", str(value or "").lower()).strip()
+    """Lowercase, collapse whitespace, and keep AT&T as one merchant token."""
+    text = re.sub(r"\s+", " ", str(value or "").lower()).strip()
+    text = _ATT_MERCHANT.sub("att", text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def keyword_category(description):

@@ -55,6 +55,8 @@ addColumnIfMissing("payment_requests", "demo_transaction_id", "TEXT");
 addColumnIfMissing("payment_requests", "recipient_user_id", "INTEGER");
 addColumnIfMissing("payment_requests", "receipt_number", "TEXT");
 addColumnIfMissing("payment_notifications", "message", "TEXT");
+addColumnIfMissing("expenses", "category", "TEXT");
+addColumnIfMissing("personal_expenses", "category", "TEXT");
 
 db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS payments_paypal_order_unique

@@ -87,6 +87,8 @@ class LoadedModel:
     validation_accuracy: float
     validation_macro_f1: float
     validation_weighted_f1: float
+    minimum_winning_margin: float
+    minimum_margin_gap: float
 
 
 def _finite_unit_interval(value: Any) -> float | None:
@@ -180,6 +182,17 @@ def load_accepted_model(model_path: Path, metrics_path: Path) -> LoadedModel | N
         _rejection("artifact classifier is not the trained LinearSVC")
         return None
 
+    uncertainty = artifact.get("uncertainty")
+    minimum_winning_margin = -math.inf
+    minimum_margin_gap = 0.0
+    if isinstance(uncertainty, dict):
+        winning = uncertainty.get("minimum_winning_margin")
+        gap = uncertainty.get("minimum_margin_gap")
+        if isinstance(winning, (int, float)) and not isinstance(winning, bool) and math.isfinite(float(winning)):
+            minimum_winning_margin = float(winning)
+        if isinstance(gap, (int, float)) and not isinstance(gap, bool) and math.isfinite(float(gap)) and float(gap) >= 0:
+            minimum_margin_gap = float(gap)
+
     return LoadedModel(
         pipeline=pipeline,
         model_name=ACCEPTED_MODEL,
@@ -187,6 +200,8 @@ def load_accepted_model(model_path: Path, metrics_path: Path) -> LoadedModel | N
         validation_accuracy=accuracy,
         validation_macro_f1=macro_f1,
         validation_weighted_f1=weighted_f1,
+        minimum_winning_margin=minimum_winning_margin,
+        minimum_margin_gap=minimum_margin_gap,
     )
 
 
@@ -237,27 +252,39 @@ class PredictResponse(BaseModel):
     validation_macro_f1: float
     validation_weighted_f1: float
     prediction_score: float | None = None
+    uncertain: bool = False
+    review_message: str | None = None
 
 
-def decision_score(pipeline: Pipeline, frame: pd.DataFrame, predicted: str) -> float | None:
-    """LinearSVC margin for the predicted class. This is not a probability."""
+def class_margins(pipeline: Pipeline, frame: pd.DataFrame) -> tuple[str, float, float] | None:
+    """Return the top class, its LinearSVC margin, and the gap to the runner-up.
+
+    Margins are not probabilities.
+    """
     try:
         scores = pipeline.decision_function(frame)
         classes = list(pipeline.named_steps["classifier"].classes_)
-        index = classes.index(predicted)
     except Exception:
         return None
     row = scores[0]
     try:
-        value = float(row[index])
-    except (TypeError, IndexError, ValueError):
-        try:
-            value = float(row)
-        except (TypeError, ValueError):
-            return None
-    if not math.isfinite(value):
+        values = [float(value) for value in row]
+    except (TypeError, ValueError):
         return None
-    return value
+    if len(values) < 2 or len(values) != len(classes) or any(not math.isfinite(value) for value in values):
+        return None
+    order = sorted(range(len(values)), key=lambda index: values[index], reverse=True)
+    winning = values[order[0]]
+    gap = winning - values[order[1]]
+    return classes[order[0]], winning, gap
+
+
+def decision_score(pipeline: Pipeline, frame: pd.DataFrame, predicted: str) -> float | None:
+    """LinearSVC margin for the predicted class. This is not a probability."""
+    summary = class_margins(pipeline, frame)
+    if summary is None or summary[0] != predicted:
+        return None
+    return summary[1]
 
 
 def create_app(
@@ -320,6 +347,15 @@ def create_app(
             ]
         )
         predicted = str(loaded.pipeline.predict(frame)[0])
+        summary = class_margins(loaded.pipeline, frame)
+        if summary is not None and summary[0] != predicted:
+            summary = None
+        winning_margin = None if summary is None else summary[1]
+        margin_gap = None if summary is None else summary[2]
+        uncertain = summary is None or (
+            winning_margin < loaded.minimum_winning_margin
+            or margin_gap < loaded.minimum_margin_gap
+        )
         payload: dict[str, Any] = {
             "predicted_category": predicted,
             "model_name": loaded.model_name,
@@ -327,10 +363,15 @@ def create_app(
             "validation_accuracy": loaded.validation_accuracy,
             "validation_macro_f1": loaded.validation_macro_f1,
             "validation_weighted_f1": loaded.validation_weighted_f1,
+            "uncertain": uncertain,
         }
-        score = decision_score(loaded.pipeline, frame, predicted)
-        if score is not None:
-            payload["prediction_score"] = score
+        if winning_margin is not None:
+            payload["prediction_score"] = winning_margin
+        if uncertain:
+            payload["review_message"] = (
+                "This category suggestion is uncertain and was not saved. "
+                "Review the description before relying on it."
+            )
         return payload
 
     return app

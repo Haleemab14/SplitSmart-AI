@@ -3638,6 +3638,53 @@ select {
   color: var(--danger);
 }
 
+.category-suggestion.is-uncertain,
+.category-suggestion[data-state="uncertain"] {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
 .category-suggestion strong {
   color: var(--navy-dark);
+}
+
+.category-review {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #bae6fd;
+  border-left: 4px solid var(--accent-cyan);
+  border-radius: 12px;
+  background: var(--accent-light);
+}
+
+.category-review[hidden] {
+  display: none !important;
+}
+
+.category-review label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--navy-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.category-review select {
+  width: 100%;
+  background: var(--bg-card);
+}
+
+.category-review p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.expense-category {
+  margin: 4px 0 0;
+  color: var(--primary-hover);
+  font-size: 13px;
+  font-weight: 600;
 }
